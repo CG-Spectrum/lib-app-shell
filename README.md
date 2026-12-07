@@ -97,3 +97,19 @@ before any of these changes).
   `chromaticSeriesCount`, `accentPointCount`, `pointColour`, `stackTotals`,
   `stackSegments`, `targetValues`, `markerIndex`, `sharedCeiling`,
   `xValueScale`.
+
+**Filters**
+
+- `kind: "range"` row: a range picker with the presets inside it (rule 6,
+  never chips). The trigger always shows the resolved dates, "Last 90 days ·
+  9 Sep to 7 Dec 2026". Custom from/to with Apply; `clearable` (All dates),
+  `min`, `max`. Its own `onChange(range | null)`. Also exported standalone as
+  `RangePicker`.
+- `kind: "search"` row: a labelled search input in the same box as the chips.
+  Its own `onChange(value)`; the caller debounces and matches.
+- Both count in the summary line (`2 active · "open day", Last 7 days ·
+  ...`). Option rows need no `kind` and keep the existing `onChange`.
+- Logic: `standardRangePresets(todayIso)`, `formatRange`, `formatDay`,
+  `matchPreset`, `isValidRange`, `isIsoDate`; types `DateRange`,
+  `RangePreset`. Dates are ISO strings, never `Date`, so a range cannot shift
+  a day across time zones.

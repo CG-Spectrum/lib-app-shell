@@ -45,8 +45,16 @@ export {
   isWrapColumn,
 } from "./Ledger";
 export type { LedgerProps, LedgerColumn, LedgerRow, LedgerExpand, SortDirection } from "./Ledger";
-export { Filters, Segmented } from "./Filters";
-export type { FiltersProps, FilterDimension, SegmentedProps } from "./Filters";
+export { Filters, Segmented, RangePicker } from "./Filters";
+export type {
+  FiltersProps,
+  FilterDimension,
+  FilterRangeDimension,
+  FilterSearchDimension,
+  AnyFilterDimension,
+  RangePickerProps,
+  SegmentedProps,
+} from "./Filters";
 export {
   ALL,
   FILTER_LABEL_WIDTH,
@@ -56,8 +64,14 @@ export {
   isAllSelected,
   nextSelection,
   shouldCollapse,
+  standardRangePresets,
+  formatRange,
+  formatDay,
+  matchPreset,
+  isValidRange,
+  isIsoDate,
 } from "./filters-logic";
-export type { FilterOption, ActiveDimension } from "./filters-logic";
+export type { FilterOption, ActiveDimension, DateRange, RangePreset } from "./filters-logic";
 export { Chart, ChartTable, ChartLegend, ChartMultiples } from "./Chart";
 export type { ChartProps, ChartView, ChartMultiplesProps } from "./Chart";
 export { ChartPanel } from "./ChartPanel";
