@@ -61,28 +61,35 @@ html[data-theme="light"] body {
 
 /* ── Type scale ────────────────────────────────────────────────────────────
    One scale estate-wide. h3 is a section eyebrow rather than a third heading
-   size, which is why it is smaller than body-adjacent h2 and set in caps. */
-h1,
-h2,
-h3,
-h4 {
-  font-family: var(--brand-display);
-  font-weight: 700;
-  letter-spacing: -0.01em;
-  margin: 0;
-}
-h1 {
-  font-size: 22px;
-}
-h2 {
-  font-size: 17px;
-}
-h3 {
-  font-size: 13px;
-  color: var(--color-text-2);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  font-weight: 600;
+   size, which is why it is smaller than body-adjacent h2 and set in caps. 
+   🔴 LAYERED, like the links below and for the same reason: unlayered CSS
+   beats a layered Tailwind utility whatever the specificity. Until 3.14.1
+   these rules were unlayered, so PageTitle's text-[40px] rendered at 22px and
+   every Panel title's text-[22px] rendered as a 13px caps eyebrow, in every
+   app (found 7 Dec 2026 comparing the marketing tabs to their mockups). */
+@layer base {
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--brand-display);
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    margin: 0;
+  }
+  h1 {
+    font-size: 22px;
+  }
+  h2 {
+    font-size: 17px;
+  }
+  h3 {
+    font-size: 13px;
+    color: var(--color-text-2);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    font-weight: 600;
+  }
 }
 
 button {

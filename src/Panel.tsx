@@ -75,7 +75,7 @@ export function Panel({
           <summary className="flex cursor-pointer list-none flex-wrap items-baseline justify-between gap-2 border-b border-border-strong px-[var(--density-panel-pad)] py-4 [&::-webkit-details-marker]:hidden">
             <span className="flex min-w-0 flex-wrap items-baseline gap-3">
               {title && (
-                <h3 className="m-0 min-w-0 font-[family-name:var(--brand-display)] text-[22px] leading-none tracking-[-0.02em] text-text">
+                <h3 className="m-0 min-w-0 font-[family-name:var(--brand-display)] text-[22px] font-normal normal-case leading-none tracking-[-0.02em] text-text">
                   {title}
                 </h3>
               )}
@@ -127,7 +127,7 @@ export function Panel({
         <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-border-strong px-[var(--density-panel-pad)] py-4">
           <div className="flex min-w-0 flex-wrap items-baseline gap-3">
             {title && (
-              <h3 className="m-0 min-w-0 font-[family-name:var(--brand-display)] text-[22px] leading-none tracking-[-0.02em] text-text">
+              <h3 className="m-0 min-w-0 font-[family-name:var(--brand-display)] text-[22px] font-normal normal-case leading-none tracking-[-0.02em] text-text">
                 {title}
               </h3>
             )}
