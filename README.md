@@ -65,7 +65,7 @@ is the whole surface — no app repo holds a brand value of its own.
 
 ## Changelog
 
-### Unreleased (proposed 3.14.0, minor)
+### 3.14.0 (minor)
 
 The parts the 2027 app-layer standard v0.2 requires that the package did not
 yet ship. Every addition is opt-in: an existing call renders the same markup
