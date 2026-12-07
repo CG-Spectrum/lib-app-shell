@@ -65,6 +65,12 @@ is the whole surface — no app repo holds a brand value of its own.
 
 ## Changelog
 
+### 3.14.1 (patch)
+
+- **Type scale moved into `@layer base`.** The `h1`–`h4` rules in `base.css` were unlayered, and unlayered CSS beats a layered Tailwind utility whatever the specificity. So `PageTitle` (`text-[40px]`) rendered at 22px / 700 and every `Panel` title (`text-[22px]`) rendered as a 13px uppercase eyebrow, in every app. Elements with no utility look exactly as before; elements with a size, weight or case utility now get it. `base-layering.test.ts` fails on any unlayered heading or link rule.
+- **Panel titles** carry `font-normal normal-case`, matching the standard (Notch 400, 22/1).
+- ⚠️ Visible in every app that bumps: any heading that set its own size or weight through a utility will now show it. Check each app's pages when bumping the pin.
+
 ### 3.14.0 (minor)
 
 The parts the 2027 app-layer standard v0.2 requires that the package did not
