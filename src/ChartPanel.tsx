@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Panel } from "./Panel";
 import { Segmented } from "./Filters";
 import type { ReactNode } from "react";
+import type { HowCountedProp } from "./how-counted-logic";
 import { Chart, ChartTable, drawnSeries, type ChartProps, type ChartView } from "./Chart";
 
 // A chart, its table, and the control that switches them, in one panel.
@@ -24,8 +25,14 @@ export interface ChartPanelProps extends Omit<ChartProps, "className"> {
   heading?: string;
   /** "Updated 11:30 · HubSpot". Name the source. */
   freshness?: string;
-  /** Href for "How it's counted". Methodology never sits in the body. */
-  howCounted?: string;
+  /**
+   * "How it's counted", in the panel head. `{ content, label?, defaultOpen? }`
+   * (v3.17, the default pattern) opens the method under the head; see Panel.
+   * @deprecated string form (an href) since 3.17.0: pass `{ content }` instead.
+   */
+  howCounted?: HowCountedProp;
+  /** The panel's id (v3.17). With content `howCounted`, `#<id>-how` opens the method. */
+  id?: string;
   defaultView?: ChartView;
   /**
    * The table view, when the auto-generated one is not the right table
@@ -46,6 +53,7 @@ export function ChartPanel({
   defaultView = "chart",
   table,
   className = "",
+  id,
   ...chart
 }: ChartPanelProps) {
   const [view, setView] = useState<ChartView>(defaultView);
@@ -56,6 +64,7 @@ export function ChartPanel({
       freshness={freshness}
       howCounted={howCounted}
       className={className}
+      id={id}
       actions={
         <Segmented
           label="Panel view"

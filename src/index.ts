@@ -26,6 +26,8 @@ export { Panel, PanelGrid } from "./Panel";
 export type { PanelProps } from "./Panel";
 export { Section } from "./Section";
 export type { SectionProps } from "./Section";
+export { HOW_COUNTED_LABEL, howCountedRegionId, opensFromHash, resolveHowCounted } from "./how-counted-logic";
+export type { HowCounted, HowCountedProp, ResolvedHowCounted } from "./how-counted-logic";
 export { Status, Notice, Delta, deltaTone } from "./Status";
 export type { DeltaGoodWhen } from "./Status";
 export { Callout } from "./Callout";

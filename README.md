@@ -65,6 +65,40 @@ is the whole surface — no app repo holds a brand value of its own.
 
 ## Changelog
 
+### 3.17.0 (minor)
+
+**"How it's counted" is a collapsed disclosure in the panel head. The content form is now the default pattern estate-wide; the anchor form is deprecated.**
+
+```tsx
+<Panel
+  title="Leads"
+  id="leads"
+  freshness="Updated 11:30 · HubSpot"
+  howCounted={{
+    content: (
+      <>
+        <p>A lead is a contact whose first form submission falls in the period.</p>
+        <ul>
+          <li>Counted once, on the day the form lands.</li>
+          <li>Staff and test submissions are excluded.</li>
+        </ul>
+      </>
+    ),
+  }}
+>
+  …
+</Panel>
+```
+
+- **`howCounted` takes `{ content, label?, defaultOpen? }`** on `Panel` (both heads), `ChartPanel` and `Section`. The head shows a "How it's counted" button in the link's register (body face, 13px, `--color-text-2`, underlined, accent on hover; never the filled accent, which is the panel's one green). It opens the method in a region directly under the head, above the body: body face, 13px, `--color-text-2`, 72ch, paragraphs and lists. On a collapsible `Panel` the toggle sits at the top of the body with the actions, as the link did, because a summary must not hold controls. On `Section` it sits on the right of the head and the region opens under the lede, above the panels.
+- **Collapsed by default.** `aria-expanded` and `aria-controls` on a real `<button>`, the region `role="region"` labelled by it. A `+` / `−` glyph changes shape with the state, so it reads without colour.
+- **Deep links.** With an `id` on the panel the region is `<id>-how`, and a URL hash of `#<id>-how` (on load or on `hashchange`) opens it and scrolls its panel into view. `defaultOpen: true` starts it open. `ChartPanel` gains `id` for this. Exported helpers: `howCountedRegionId`, `opensFromHash`, `resolveHowCounted`, `HOW_COUNTED_LABEL`; types `HowCounted`, `HowCountedProp`.
+- **Prints expanded.** The closed state is hidden by `.how-counted-region[data-state="closed"]` on screen only; `@media print` shows it and drops the glyph.
+- **Server-renderable.** The panels stay server components; only the toggle, the region and the state they share are a small client island (`src/HowCounted.tsx`). Not native `<details>`: its summary would have to wrap the whole head to sit in it, hiding the title and actions when closed or putting controls in a summary.
+- ⚠️ **Deprecated: the string form** (`howCounted="#how-counted"`, an href to a method panel at the foot of the page). It still renders exactly as before, asserted by `src/backcompat.test.tsx` with no snapshot updated. Move each panel's method into its own `howCounted={{ content }}` and delete the foot panel.
+- **Adherence: `method-at-page-foot`** (advisory, never an error) reports a `Panel` or `Section` titled "How it's counted", the foot-of-page pattern. Fourteen in marketing on 7 Dec 2026. A page that is genuinely about method takes the pragma.
+- Tests in `src/v317.test.tsx` and `src/adherence.test.ts`.
+
 ### 3.16.0 (minor)
 
 The parts the Marketing app's 2027 pass 3 had to defer. Every addition is

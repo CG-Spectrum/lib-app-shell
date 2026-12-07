@@ -649,6 +649,24 @@ const RULES = [
     msg: "A map from states to status hues (--color-good / -warn / -bad). Status is a glyph plus a word from the one-word-per-state table: render <Status tone=...>word</Status> from @cgsi/app-shell and map the state to a TONE, not a colour. A hue map paints a dot, number or bar that a colour-blind reader cannot read. If this is a chart series, not a state, add the pragma.",
   },
   {
+    id: "method-at-page-foot",
+    tier: "advisory",
+    packageExempt: true,
+    /* ── A wall of method at the foot of the page ─────────────────────────
+       Until v3.17 `howCounted` was an href, so every tab grew a Panel titled
+       "How it's counted" at its foot, with an anchor per panel pointing into
+       it: marketing alone had fourteen on 7 Dec 2026. v3.17 puts the method in
+       the panel it explains, behind a collapsed disclosure in the head
+       (`howCounted={{ content }}`), and the foot panel goes.
+       ⚖️ ADVISORY, AND IT STAYS ADVISORY. It reads a title, not a page: a
+       panel titled this way is almost always the foot-of-page pattern, but a
+       page that is ABOUT method (a definitions tab) is legitimate and takes
+       the pragma. Matched on one line, which is how every known site is
+       written; the apostrophe in any spelling (', &apos;, &#39;, ’, &rsquo;). */
+    re: /<(?:Panel|Section)\b[^>]*\btitle=\{?\s*["'`]How it(?:'|&apos;|&#39;|\u2019|&rsquo;)s counted\s*["'`]/g,
+    msg: "A \"How it's counted\" panel at the foot of the page. Methodology belongs in the panel head disclosure: pass howCounted={{ content: <>...</> }} to the Panel, ChartPanel or Section it explains (v3.17), and drop this panel and the anchor links into it. Collapsed by default, opens under the head, prints expanded, and #<panel id>-how deep-links it open. If this page is genuinely about method, add the pragma.",
+  },
+  {
     id: "rebuilt-part",
     tier: "advisory",
     packageExempt: true,

@@ -1327,3 +1327,42 @@ describe("rounded-corners — the arbitrary spelling", () => {
     expect(exit).toBe(0);
   });
 });
+
+describe("method-at-page-foot (v3.17)", () => {
+  const run = (body: string, ...flags: string[]) => check({ "page.tsx": body }, ...flags);
+
+  test("a foot-of-page method panel is reported, advisory only", () => {
+    const { out, exit } = run(`export default () => <Panel title="How it's counted" id="how-counted"><p>x</p></Panel>;`, "--advisory");
+    expect(out).toContain("ADVISORY  method-at-page-foot");
+    expect(out).toContain("panel head disclosure");
+    expect(exit).toBe(0);
+  });
+
+  test("never an error: silent without --advisory", () => {
+    const { out, exit } = run(`export default () => <Panel title="How it's counted"><p>x</p></Panel>;`);
+    expect(out).not.toContain("method-at-page-foot");
+    expect(exit).toBe(0);
+  });
+
+  test("every apostrophe spelling, and Section", () => {
+    for (const t of [`"How it&apos;s counted"`, `{"How it’s counted"}`, `'How it&rsquo;s counted'`]) {
+      expect(run(`const a = <Section title=${t} />;`, "--advisory").out).toContain("method-at-page-foot");
+    }
+  });
+
+  test("the head disclosure itself, and other titles, are not reported", () => {
+    const { out } = run(
+      `const a = <Panel title="Leads" howCounted={{ content: <p>How it's counted</p> }} />;\nconst b = <Panel title="How it's measured" />;`,
+      "--advisory",
+    );
+    expect(out).not.toContain("method-at-page-foot");
+  });
+
+  test("the pragma excuses a page that is about method", () => {
+    const { out } = run(
+      `// cgsi-adherence-allow: method-at-page-foot — the definitions tab\nconst a = <Panel title="How it's counted" />;`,
+      "--advisory",
+    );
+    expect(out).not.toContain("method-at-page-foot");
+  });
+});
