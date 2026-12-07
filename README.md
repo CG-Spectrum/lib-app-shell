@@ -65,6 +65,14 @@ is the whole surface — no app repo holds a brand value of its own.
 
 ## Changelog
 
+### 3.15.0 (minor)
+
+- **Chart labels stay at a fixed pixel size; the plot stretches.** Every chart drew into a fixed 640-wide `viewBox` scaled to its container, so a 10px label rendered at about 28px in an 1,800px panel and the end-of-line labels ran off the right edge ("Event re"). `ChartCanvas` (a small client component inside `Chart`) now measures the container with a `ResizeObserver` and lays the chart out at that width, so one SVG unit is one CSS pixel: axis, tick, series, marker, target and bar-end labels render at 10px (mono, the standard's axis size) at every width. The height is fixed in px from the server render, so the correction after hydration never moves anything below the chart. Gutters are sized to their labels, so long series names fit (and truncate with an ellipsis only when the gutter would take more than a third of the width); x labels thin to first and last when they would not fit side by side; a marker or target label near the right edge sits to the left of its line.
+- **`Chart` stays server-renderable.** It formats every string where it runs (server or client) and hands `ChartCanvas` plain data, so a server component can still pass `format`. No API change: every prop and export is as it was.
+- **Page width cap 1680px.** `--content-max` drops from 1920px to 1680px, the approved 2027 app mockups' `.page` width. Every app that wraps `main` in `max-w-[var(--content-max)]` picks it up on bump; the header and the tab bar do not read the token and stay full width.
+- ⚠️ Every app will see a layout change on bump: page content caps at 1680px and centres on wider screens, and chart labels change size (larger in narrow panels, much smaller in wide ones, where charts also get shorter because the height no longer scales with the width). Check each app's chart panels and widest pages when bumping the pin.
+- `backcompat.test.tsx`: the four rendered-chart snapshots (line, both bar cases, ChartPanel) are updated for the new wrapper and `svg` attributes; the two line snapshots also move their plot 8px left of the right edge so "This year" fits in the gutter (it was clipped at 640). Bar geometry is unchanged.
+
 ### 3.14.1 (patch)
 
 - **Type scale moved into `@layer base`.** The `h1`–`h4` rules in `base.css` were unlayered, and unlayered CSS beats a layered Tailwind utility whatever the specificity. So `PageTitle` (`text-[40px]`) rendered at 22px / 700 and every `Panel` title (`text-[22px]`) rendered as a 13px uppercase eyebrow, in every app. Elements with no utility look exactly as before; elements with a size, weight or case utility now get it. `base-layering.test.ts` fails on any unlayered heading or link rule.

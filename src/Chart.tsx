@@ -1,27 +1,21 @@
 /** @jsxRuntime automatic */
 import type { ReactNode } from "react";
 import {
-  band,
   chartConfigError,
-  markerIndex,
-  pointColour,
   seriesBudgetError,
   seriesColour,
   sharedCeiling,
-  stackSegments,
   stackTotals,
   targetValues,
-  xScale,
-  xValueScale,
   yDomain,
-  yScale,
   yTicks,
   type ChartKind,
   type ChartMarker,
   type ChartTarget,
-  type Point,
   type Series,
 } from "./chart-logic";
+import type { ChartModel } from "./chart-draw";
+import { ChartCanvas } from "./ChartCanvas";
 import { Notice } from "./Status";
 
 // Line and bar charts for the app layer.
@@ -56,13 +50,21 @@ import { Notice } from "./Status";
 //
 // ⛔ ONE AXIS. Never two y-scales. Two measures of different scale are two
 // charts, small multiples, or both indexed to a common base.
-
-const PAD = { top: 16, right: 56, bottom: 28, left: 44 };
+//
+// 🔴 LABELS ARE PIXELS, THE PLOT STRETCHES (v3.15). Chart builds a model of
+// plain data here, formatting every string on whichever side it runs, and
+// ChartCanvas lays it out at the container's measured width. See
+// chart-draw.tsx for the layout and ChartCanvas.tsx for why only the
+// measuring is a client component.
 
 export interface ChartProps {
   kind: ChartKind;
   series: Series[];
-  /** Height of the plot area in px. Width is fluid. hbar defaults to 28px per row. */
+  /**
+   * Height of the plot area in px. Width is fluid: the plot stretches to the
+   * container and the labels stay at their standard pixel size (v3.15).
+   * hbar defaults to 28px per row.
+   */
   height?: number;
   /**
    * Dashed paper line, labelled at the end. One value, or a curve with one
@@ -87,15 +89,54 @@ export interface ChartProps {
   className?: string;
 }
 
-/** Dash for a mark that is not a finished measurement (partial, projected). */
-const PROVISIONAL_DASH = "3 2";
-/** Dash for a target, paper. */
-const TARGET_DASH = "4 3";
-/** Dash for a soft reference line. */
-const MARKER_DASH = "2 3";
-
-function provisional(p: Point | undefined): boolean {
-  return Boolean(p?.partial || p?.projected);
+/**
+ * The chart as plain data: domain, ticks and every string formatted, so it
+ * can cross into ChartCanvas (a client component) even when Chart runs on the
+ * server with a `format` function. Assumes the set passed the budget checks.
+ */
+export function chartModel({
+  kind,
+  series,
+  height,
+  target,
+  markers,
+  ceiling,
+  title,
+  format = (v) => String(v),
+}: Omit<ChartProps, "unit" | "className">): ChartModel {
+  const points = series.flatMap((s) => s.points.map((p) => p.value));
+  if (kind === "hbar") {
+    const hTarget = target as { value: number; label?: string } | undefined;
+    const rows = series[0]?.points.length ?? 0;
+    const auto = yDomain(points, hTarget?.value);
+    const domain: [number, number] = [0, Math.max(auto[1], ceiling ?? 0)];
+    return {
+      kind,
+      series,
+      plotH: height ?? Math.max(56, rows * 28),
+      domain,
+      ticks: yTicks(domain).map((t) => ({ value: t, text: format(t) })),
+      valueText: series.map((s) => s.points.map((p) => format(p.value))),
+      target: hTarget,
+      title,
+    };
+  }
+  const stacked = kind === "stacked" || kind === "stack100";
+  const share = kind === "stack100";
+  const domainValues = stacked ? stackTotals(series) : points;
+  const withTarget: [number, number] = share ? [0, 100] : yDomain([...domainValues, ...targetValues(target)]);
+  const domain: [number, number] = [0, Math.max(withTarget[1], ceiling ?? 0)];
+  const tickLabel = share ? (t: number) => `${Math.round(t)}%` : format;
+  return {
+    kind,
+    series,
+    plotH: height ?? 180,
+    domain,
+    ticks: yTicks(domain).map((t) => ({ value: t, text: tickLabel(t) })),
+    target,
+    markers,
+    title,
+  };
 }
 
 export function Chart({
@@ -130,527 +171,17 @@ export function Chart({
     );
   }
 
-  if (kind === "hbar") {
-    return (
-      <HBarChart
-        series={series}
-        height={height}
-        target={target as { value: number; label?: string } | undefined}
-        ceiling={ceiling}
-        unit={unit}
-        title={title}
-        format={format}
-        className={className}
-      />
-    );
-  }
+  const model = chartModel({ kind, series, height, target, markers, ceiling, title, format });
 
-  const plotH = height ?? 180;
-  const stacked = kind === "stacked" || kind === "stack100";
-  const share = kind === "stack100";
-  const domainValues = stacked ? stackTotals(series) : points;
-  const withTarget: [number, number] = share ? [0, 100] : yDomain([...domainValues, ...targetValues(target)]);
-  const domain: [number, number] = [0, Math.max(withTarget[1], ceiling ?? 0)];
-  const ticks = yTicks(domain);
-  const tickLabel = share ? (t: number) => `${Math.round(t)}%` : format;
-  const labels = series[0]?.points.map((p) => p.label) ?? [];
-  const barLike = kind !== "line";
-
-  // viewBox leaves room for the outermost labels: the right pad holds the
-  // end-of-line series label, the left pad the axis values.
-  const vbW = 640;
-  const plotW = vbW - PAD.left - PAD.right;
-  const vbH = plotH + PAD.top + PAD.bottom;
-
-  const catX = (j: number) =>
-    barLike ? PAD.left + ((j + 0.5) * plotW) / Math.max(1, labels.length) : PAD.left + xScale(j, labels.length, plotW);
-  const y = (v: number) => PAD.top + yScale(v, domain, plotH);
+  // A legend for the kinds whose marks have no line end to carry a label:
+  // stacks, and grouped horizontal bars.
+  const legend = kind === "hbar" ? series.length > 1 : (kind === "stacked" || kind === "stack100") && series.length > 1;
 
   return (
     <figure className={`m-0 min-w-0 ${className}`}>
-      <svg
-        viewBox={`0 0 ${vbW} ${vbH}`}
-        className="h-auto w-full max-w-full"
-        role="img"
-        aria-label={title}
-        preserveAspectRatio="xMidYMid meet"
-      >
-        {/* Gridlines at 8%, recessive by design. */}
-        {ticks.map((t) => {
-          const ty = PAD.top + yScale(t, domain, plotH);
-          return (
-            <g key={`t-${t}`}>
-              <line
-                x1={PAD.left}
-                x2={PAD.left + plotW}
-                y1={ty}
-                y2={ty}
-                stroke="var(--color-text)"
-                strokeOpacity={0.08}
-                strokeWidth={1}
-              />
-              <text
-                x={PAD.left - 8}
-                y={ty + 3}
-                textAnchor="end"
-                className="font-mono"
-                fontSize={10}
-                fill="var(--color-text-3)"
-              >
-                {tickLabel(t)}
-              </text>
-            </g>
-          );
-        })}
+      <ChartCanvas model={model} />
 
-        {/* Reference lines: thin, text-3, labelled at the top. Never a hue. */}
-        {markers?.map((m) => {
-          const idx = markerIndex(m.at, labels);
-          if (idx === null) return null;
-          const mx = catX(idx);
-          return (
-            <g key={`m-${m.label}-${String(m.at)}`} data-marker={m.label}>
-              <line
-                x1={mx}
-                x2={mx}
-                y1={PAD.top}
-                y2={PAD.top + plotH}
-                stroke="var(--color-text-3)"
-                strokeWidth={1}
-                strokeDasharray={m.dashed ? MARKER_DASH : undefined}
-              />
-              <text x={mx + 4} y={PAD.top + 8} className="font-mono" fontSize={10} fill="var(--color-text-3)">
-                {m.label}
-              </text>
-            </g>
-          );
-        })}
-
-        {/* Target: dashed, in paper, labelled at the end. */}
-        {target && !("values" in target) && (
-          <g>
-            <line
-              x1={PAD.left}
-              x2={PAD.left + plotW}
-              y1={PAD.top + yScale(target.value, domain, plotH)}
-              y2={PAD.top + yScale(target.value, domain, plotH)}
-              stroke="var(--color-text)"
-              strokeWidth={1}
-              strokeDasharray={TARGET_DASH}
-            />
-            <text
-              x={PAD.left + plotW + 6}
-              y={PAD.top + yScale(target.value, domain, plotH) + 3}
-              className="font-mono"
-              fontSize={10}
-              fill="var(--color-text-2)"
-            >
-              {target.label ?? "Target"}
-            </text>
-          </g>
-        )}
-        {target && "values" in target && <TargetCurve values={target.values} label={target.label} x={catX} y={y} labelX={PAD.left + plotW + 6} />}
-
-        {stacked
-          ? labels.map((l, j) => {
-              const { x, w } = band(j, labels.length, plotW);
-              return (
-                <g key={`stack-${l}-${j}`}>
-                  {stackSegments(series, j, share).map((seg, i) => {
-                    const p = series[seg.seriesIndex]?.points[j];
-                    if (!p || seg.y1 <= seg.y0) return null;
-                    const top = y(seg.y1);
-                    // 1px of surface between segments, so adjacent greys never
-                    // touch: the gap is the separator, not a stroke colour.
-                    const h = Math.max(0, y(seg.y0) - top - (i > 0 ? 1 : 0));
-                    return (
-                      <Bar
-                        key={seg.key}
-                        x={PAD.left + x}
-                        y={top}
-                        w={w}
-                        h={h}
-                        colour={pointColour(series, seg.seriesIndex, p)}
-                        hollow={provisional(p)}
-                      />
-                    );
-                  })}
-                </g>
-              );
-            })
-          : series.map((s, i) => {
-              const colour = seriesColour(series, i);
-              if (kind === "bar") {
-                return (
-                  <g key={s.key}>
-                    {s.points.map((p, j) => {
-                      const { x, w } = band(j, s.points.length, plotW);
-                      const by = PAD.top + yScale(p.value, domain, plotH);
-                      if (provisional(p) || p.accent) {
-                        return (
-                          <Bar
-                            key={p.label}
-                            x={PAD.left + x}
-                            y={by}
-                            w={w}
-                            h={PAD.top + plotH - by}
-                            colour={pointColour(series, i, p)}
-                            hollow={provisional(p)}
-                          />
-                        );
-                      }
-                      return (
-                        <rect
-                          key={p.label}
-                          x={PAD.left + x}
-                          y={by}
-                          width={w}
-                          height={PAD.top + plotH - by}
-                          fill={colour}
-                        />
-                      );
-                    })}
-                  </g>
-                );
-              }
-              const last = s.points[s.points.length - 1];
-              const flagged = s.points.some((p) => provisional(p) || p.accent);
-              return (
-                <g key={s.key}>
-                  {flagged ? (
-                    <LineSegments points={s.points} colour={colour} previous={s.previous} x={(j) => PAD.left + xScale(j, s.points.length, plotW)} y={y} />
-                  ) : (
-                    <path
-                      d={s.points
-                        .map((p, j) => `${j === 0 ? "M" : "L"}${PAD.left + xScale(j, s.points.length, plotW)},${PAD.top + yScale(p.value, domain, plotH)}`)
-                        .join(" ")}
-                      fill="none"
-                      stroke={colour}
-                      strokeWidth={2}
-                      strokeDasharray={s.previous ? "4 3" : undefined}
-                    />
-                  )}
-                  {/* Direct label at the end of the line. Not optional: see header. */}
-                  {last && (
-                    <text
-                      x={PAD.left + plotW + 6}
-                      y={PAD.top + yScale(last.value, domain, plotH) + 3}
-                      className="font-mono"
-                      fontSize={10}
-                      fill="var(--color-text-2)"
-                    >
-                      {s.label}
-                    </text>
-                  )}
-                </g>
-              );
-            })}
-
-        {/* Stacks label each segment beside the last bar when it has the room;
-            the legend under the chart names every series regardless. */}
-        {stacked && labels.length > 0 &&
-          stackSegments(series, labels.length - 1, share).map((seg) => {
-            const mid = (y(seg.y0) + y(seg.y1)) / 2;
-            if (y(seg.y0) - y(seg.y1) < 12) return null;
-            return (
-              <text
-                key={`sl-${seg.key}`}
-                x={PAD.left + plotW + 6}
-                y={mid + 3}
-                className="font-mono"
-                fontSize={10}
-                fill="var(--color-text-2)"
-              >
-                {series[seg.seriesIndex]?.label}
-              </text>
-            );
-          })}
-
-        {/* X labels. First and last only when crowded, so they never collide. */}
-        {labels.map((l, j) => {
-          const many = labels.length > 8;
-          if (many && j !== 0 && j !== labels.length - 1) return null;
-          const x =
-            barLike
-              ? PAD.left + band(j, labels.length, plotW).x + band(j, labels.length, plotW).w / 2
-              : PAD.left + xScale(j, labels.length, plotW);
-          return (
-            <text
-              key={l}
-              x={x}
-              y={vbH - 8}
-              textAnchor={j === 0 ? "start" : j === labels.length - 1 ? "end" : "middle"}
-              className="font-mono"
-              fontSize={10}
-              fill="var(--color-text-3)"
-            >
-              {l}
-            </text>
-          );
-        })}
-      </svg>
-
-      {stacked && series.length > 1 && <ChartLegend series={series} />}
-
-      {unit && (
-        <figcaption className="mt-2 font-mono text-[10px] uppercase tracking-[0.14em] text-text-3">
-          {unit}
-        </figcaption>
-      )}
-    </figure>
-  );
-}
-
-/** A square bar. Hollow and dashed when the period is partial or projected. */
-function Bar({
-  x,
-  y,
-  w,
-  h,
-  colour,
-  hollow,
-}: {
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-  colour: string;
-  hollow: boolean;
-}) {
-  if (!hollow) return <rect x={x} y={y} width={w} height={h} fill={colour} />;
-  // The stroke is inset by half its width so the hollow bar occupies the same
-  // box a filled one would: a partial month must not look wider.
-  const sw = 1.5;
-  return (
-    <rect
-      x={x + sw / 2}
-      y={y + sw / 2}
-      width={Math.max(0, w - sw)}
-      height={Math.max(0, h - sw)}
-      fill="none"
-      stroke={colour}
-      strokeWidth={sw}
-      strokeDasharray={PROVISIONAL_DASH}
-      data-provisional=""
-    />
-  );
-}
-
-/**
- * A line drawn segment by segment: a segment INTO a partial or projected point
- * is dashed (the projected tail), a partial point takes a hollow square, an
- * accented point a filled one. Only used when a series carries those flags,
- * so a plain line keeps its single path.
- */
-function LineSegments({
-  points,
-  colour,
-  previous,
-  x,
-  y,
-}: {
-  points: Point[];
-  colour: string;
-  previous?: boolean;
-  x: (j: number) => number;
-  y: (v: number) => number;
-}) {
-  const runs: { dashed: boolean; from: number; to: number }[] = [];
-  for (let j = 1; j < points.length; j++) {
-    const dashed = Boolean(previous) || provisional(points[j]);
-    const last = runs[runs.length - 1];
-    if (last && last.dashed === dashed && last.to === j - 1) last.to = j;
-    else runs.push({ dashed, from: j - 1, to: j });
-  }
-  const m = 6;
-  return (
-    <>
-      {runs.map((r) => (
-        <path
-          key={`${r.from}-${r.to}`}
-          d={points
-            .slice(r.from, r.to + 1)
-            .map((p, k) => `${k === 0 ? "M" : "L"}${x(r.from + k)},${y(p.value)}`)
-            .join(" ")}
-          fill="none"
-          stroke={colour}
-          strokeWidth={2}
-          strokeDasharray={r.dashed ? (previous ? TARGET_DASH : PROVISIONAL_DASH) : undefined}
-          data-provisional={r.dashed && !previous ? "" : undefined}
-        />
-      ))}
-      {points.map((p, j) =>
-        p.partial || p.accent ? (
-          <rect
-            key={`pt-${j}`}
-            x={x(j) - m / 2}
-            y={y(p.value) - m / 2}
-            width={m}
-            height={m}
-            fill={p.partial ? "var(--color-surface)" : "var(--color-accent-mark)"}
-            stroke={p.accent ? "var(--color-accent-mark)" : colour}
-            strokeWidth={1.5}
-          />
-        ) : null,
-      )}
-    </>
-  );
-}
-
-/** A dashed paper curve through the per-category target, gaps where null. */
-function TargetCurve({
-  values,
-  label,
-  x,
-  y,
-  labelX,
-}: {
-  values: (number | null)[];
-  label?: string;
-  x: (j: number) => number;
-  y: (v: number) => number;
-  labelX: number;
-}) {
-  let d = "";
-  let pen = false;
-  values.forEach((v, j) => {
-    if (v === null || !Number.isFinite(v)) {
-      pen = false;
-      return;
-    }
-    d += `${pen ? "L" : "M"}${x(j)},${y(v)} `;
-    pen = true;
-  });
-  const lastIndex = values.map((v) => v !== null).lastIndexOf(true);
-  const lastValue = lastIndex >= 0 ? values[lastIndex] : null;
-  return (
-    <g data-target="curve">
-      <path d={d.trim()} fill="none" stroke="var(--color-text)" strokeWidth={1} strokeDasharray={TARGET_DASH} />
-      {lastValue !== null && (
-        <text x={labelX} y={y(lastValue) + 3} className="font-mono" fontSize={10} fill="var(--color-text-2)">
-          {label ?? "Target"}
-        </text>
-      )}
-    </g>
-  );
-}
-
-/**
- * Horizontal bars: categories down the side, values along, the figure at the
- * end of each bar. For ranked categories (cost per lead by audience), where
- * the label is long and the order is the finding. Several series sit as
- * sub-bars inside each row.
- */
-function HBarChart({
-  series,
-  height,
-  target,
-  ceiling,
-  unit,
-  title,
-  format,
-  className,
-}: {
-  series: Series[];
-  height?: number;
-  target?: { value: number; label?: string };
-  ceiling?: number;
-  unit?: string;
-  title: string;
-  format: (value: number) => string;
-  className: string;
-}) {
-  const drawn = series;
-  const labels = drawn[0]?.points.map((p) => p.label) ?? [];
-  const rows = labels.length;
-  const plotH = height ?? Math.max(56, rows * 28);
-  const values = drawn.flatMap((s) => s.points.map((p) => p.value));
-  const auto = yDomain(values, target?.value);
-  const domain: [number, number] = [0, Math.max(auto[1], ceiling ?? 0)];
-  const ticks = yTicks(domain);
-
-  // The label column is sized to the longest category, in mono at 10px
-  // (about 6 units a character), within bounds so a long name truncates
-  // rather than eating the plot.
-  const longest = Math.max(0, ...labels.map((l) => l.length));
-  const left = Math.min(200, Math.max(PAD.left, longest * 6 + 12));
-  const vbW = 640;
-  const plotW = vbW - left - PAD.right;
-  const vbH = plotH + PAD.top + PAD.bottom;
-  const x = (v: number) => left + xValueScale(v, domain, plotW);
-
-  return (
-    <figure className={`m-0 min-w-0 ${className}`}>
-      <svg
-        viewBox={`0 0 ${vbW} ${vbH}`}
-        className="h-auto w-full max-w-full"
-        role="img"
-        aria-label={title}
-        preserveAspectRatio="xMidYMid meet"
-      >
-        {ticks.map((t) => (
-          <g key={`t-${t}`}>
-            <line x1={x(t)} x2={x(t)} y1={PAD.top} y2={PAD.top + plotH} stroke="var(--color-text)" strokeOpacity={0.08} strokeWidth={1} />
-            <text x={x(t)} y={vbH - 8} textAnchor="middle" className="font-mono" fontSize={10} fill="var(--color-text-3)">
-              {format(t)}
-            </text>
-          </g>
-        ))}
-
-        {labels.map((l, j) => {
-          const row = band(j, rows, plotH, 4);
-          const sub = row.w / Math.max(1, drawn.length);
-          return (
-            <g key={`row-${l}-${j}`}>
-              <text
-                x={left - 8}
-                y={PAD.top + row.x + row.w / 2 + 3}
-                textAnchor="end"
-                className="font-mono"
-                fontSize={10}
-                fill="var(--color-text-2)"
-              >
-                {l.length > 32 ? `${l.slice(0, 31)}…` : l}
-              </text>
-              {drawn.map((s, i) => {
-                const p = s.points[j];
-                if (!p) return null;
-                const by = PAD.top + row.x + i * sub;
-                const bh = Math.max(1, sub - (drawn.length > 1 ? 1 : 0));
-                const end = x(Math.max(0, p.value));
-                return (
-                  <g key={s.key}>
-                    <Bar x={left} y={by} w={Math.max(0, end - left)} h={bh} colour={pointColour(drawn, i, p)} hollow={provisional(p)} />
-                    {/* The figure at the bar end: the direct label. */}
-                    <text x={end + 4} y={by + bh / 2 + 3} className="font-mono" fontSize={10} fill="var(--color-text-2)">
-                      {format(p.value)}
-                    </text>
-                  </g>
-                );
-              })}
-            </g>
-          );
-        })}
-
-        {target && (
-          <g>
-            <line
-              x1={x(target.value)}
-              x2={x(target.value)}
-              y1={PAD.top}
-              y2={PAD.top + plotH}
-              stroke="var(--color-text)"
-              strokeWidth={1}
-              strokeDasharray={TARGET_DASH}
-            />
-            <text x={x(target.value) + 4} y={PAD.top - 4} className="font-mono" fontSize={10} fill="var(--color-text-2)">
-              {target.label ?? "Target"}
-            </text>
-          </g>
-        )}
-      </svg>
-
-      {drawn.length > 1 && <ChartLegend series={drawn} />}
+      {legend && <ChartLegend series={series} />}
 
       {unit && (
         <figcaption className="mt-2 font-mono text-[10px] uppercase tracking-[0.14em] text-text-3">
