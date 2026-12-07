@@ -18,10 +18,31 @@ import { DEFAULT_K, gradeFilter, isSuspectK } from "./portrait-grade";
 // portrait-grade.ts for the two production failures this chain has already
 // caused: it has no highlight protection, and k is only as good as the lit-skin
 // box it was measured from.
+//
+// ⚖️ IMAGE KINDS (v3.14). The grade is for MENTOR HEADSHOTS ONLY (MP.07), so
+// the image well has three kinds:
+//   portrait  the default and the pre-3.14 behaviour: mono grade, cover, 4:5
+//   work      student work or an ad creative: FULL COLOUR, contain, no grade,
+//             no crop, no scrim (W.01, C.04), and "Art · Name" every time it
+//             appears (W.04). A work image with no credit is flagged on the
+//             card, the same way an unmeasured portrait is.
+//   document  a document thumbnail: A4 aspect, contain, no grade.
+
+export type RecordImageKind = "portrait" | "work" | "document";
 
 export interface RecordCardProps {
-  /** Portrait or room image. Graded mono; student work is never treated. */
+  /** Portrait, work or document image. Only a portrait is graded. */
   image?: string;
+  /** What the image is. Default "portrait" (the mentor mono grade). */
+  imageKind?: RecordImageKind;
+  /**
+   * The artist, for `imageKind="work"`: rendered "Art · Name". Required by the
+   * standard for student work; the card flags its absence. From the verified
+   * record, never typed into a screen (MP.08).
+   */
+  credit?: string;
+  /** Alt text. Defaults to "" for a portrait (the name is beside it) and "Art by <credit>" for work. */
+  imageAlt?: string;
   /** Per-record exposure. Omit when unmeasured — the card will flag it. */
   ev?: number;
   /** object-position, for a portrait that is not centred. */
@@ -34,11 +55,23 @@ export interface RecordCardProps {
   status?: { tone: StatusTone; label: ReactNode };
   /** One notice, at most. A list of flags goes inside it. */
   notice?: ReactNode;
+  /**
+   * Body, after the fixed slots: a short definition list, a quote preview, a
+   * Details disclosure. Not a place to reorder the slots above.
+   */
+  children?: ReactNode;
+  /** Card actions, pinned to the foot so they align across a grid row. Buttons or links. */
+  actions?: ReactNode;
+  /** A closed record dims as a whole (.55), never strike-through on every field. */
+  closed?: boolean;
   className?: string;
 }
 
 export function RecordCard({
   image,
+  imageKind = "portrait",
+  credit,
+  imageAlt,
   ev,
   objectPosition,
   name,
@@ -46,6 +79,9 @@ export function RecordCard({
   meta,
   status,
   notice,
+  children,
+  actions,
+  closed = false,
   className = "",
 }: RecordCardProps) {
   const k = ev ?? DEFAULT_K;
@@ -53,8 +89,14 @@ export function RecordCard({
   const suspect = isSuspectK(k);
 
   return (
-    <article className={`flex min-w-0 flex-col border border-border bg-surface ${className}`}>
-      {image && (
+    <article
+      className={`flex min-w-0 flex-col border border-border bg-surface ${closed ? "opacity-55 " : ""}${className}`}
+      data-closed={closed || undefined}
+    >
+      {image && imageKind !== "portrait" && (
+        <UngradedImage image={image} kind={imageKind} credit={credit} alt={imageAlt} />
+      )}
+      {image && imageKind === "portrait" && (
         <div className="relative aspect-[4/5] w-full max-w-full overflow-hidden bg-surface-3">
           {/* eslint-disable-next-line @next/next/no-img-element -- the package
               cannot depend on an app's image loader config. */}
@@ -100,8 +142,69 @@ export function RecordCard({
             {notice}
           </p>
         )}
+
+        {children !== undefined && children !== null && children !== false && (
+          <div className="min-w-0 text-[length:var(--density-body)] text-text-2">{children}</div>
+        )}
       </div>
+
+      {actions && (
+        <div className="mt-auto flex min-w-0 flex-wrap gap-2 px-[var(--density-panel-pad)] pb-[var(--density-panel-pad)]">
+          {actions}
+        </div>
+      )}
     </article>
+  );
+}
+
+/**
+ * Student work, a creative or a document: whole and in full colour. No grade,
+ * no tint, no scrim, no crop-to-fill, no hover overlay (W.01, C.04). Contained
+ * on the recessed well, so an unknown aspect never crops.
+ */
+function UngradedImage({
+  image,
+  kind,
+  credit,
+  alt,
+}: {
+  image: string;
+  kind: "work" | "document";
+  credit?: string;
+  alt?: string;
+}) {
+  const missingCredit = kind === "work" && !credit?.trim();
+  return (
+    <figure className="m-0 min-w-0">
+      <div
+        className={[
+          "w-full max-w-full overflow-hidden bg-surface-3",
+          kind === "work" ? "aspect-[16/9]" : "aspect-[1/1.414] max-h-[220px]",
+        ].join(" ")}
+        data-image-kind={kind}
+      >
+        {/* eslint-disable-next-line @next/next/no-img-element -- the package
+            cannot depend on an app's image loader config. */}
+        <img
+          src={image}
+          alt={alt ?? (kind === "work" && credit ? `Art by ${credit}` : "")}
+          className="h-full w-full object-contain"
+        />
+      </div>
+      {kind === "work" && (
+        // "Art · Name" every time the work appears (W.04). Mono, but NOT caps:
+        // a name in caps is the imported-text mistake the breadcrumb rule names.
+        <figcaption className="px-[var(--density-panel-pad)] pt-2 font-mono text-[10px] tracking-[0.06em] text-text-3">
+          {missingCredit ? (
+            <span title="Student work carries Art · Name every time it appears. Pass credit from the verified record.">
+              <Status tone="warning">Credit missing</Status>
+            </span>
+          ) : (
+            <>Art · {credit}</>
+          )}
+        </figcaption>
+      )}
+    </figure>
   );
 }
 

@@ -54,12 +54,25 @@ export interface StatusProps {
    * caller could not be bothered to write is a coloured dot with extra steps.
    */
   children: ReactNode;
+  /**
+   * The reading is not settled: its interval crosses a band edge, so the
+   * state named is the likeliest, not a certainty (v3.14). Renders a trailing
+   * "?" after the word, says "uncertain" to assistive tech, and keeps the
+   * tone's glyph and hue. ⛔ No new hue and no new word: uncertainty is a
+   * modifier on a state, not a state of its own, so "Below target?" stays
+   * an error-tone reading that may turn out to be On target.
+   */
+  uncertain?: boolean;
   className?: string;
 }
 
-export function Status({ tone, children, className = "" }: StatusProps) {
+export function Status({ tone, children, uncertain = false, className = "" }: StatusProps) {
   return (
-    <span className={`inline-flex items-baseline gap-1 whitespace-nowrap ${TONE_TEXT[tone]} ${className}`}>
+    <span
+      className={`inline-flex items-baseline gap-1 whitespace-nowrap ${TONE_TEXT[tone]} ${className}`}
+      data-uncertain={uncertain || undefined}
+      title={uncertain ? "Uncertain: the interval crosses a band edge" : undefined}
+    >
       <span aria-hidden className={tone === "error" ? "font-bold" : undefined}>
         {GLYPH[tone]}
       </span>
@@ -68,6 +81,12 @@ export function Status({ tone, children, className = "" }: StatusProps) {
           glyph stays in the surrounding face: it is a mark, not a character. */}
       <span className="font-mono text-[11px] font-medium uppercase tracking-[0.14em]">
         {children}
+        {uncertain && (
+          <>
+            <span aria-hidden>?</span>
+            <span className="sr-only"> (uncertain)</span>
+          </>
+        )}
       </span>
     </span>
   );
@@ -77,16 +96,35 @@ export function Status({ tone, children, className = "" }: StatusProps) {
 // face and size as the numeric cells it almost always sits beside.
 const DELTA_FACE = "font-mono text-[length:var(--density-data)] font-medium";
 
+/**
+ * Which direction is good (v3.14). "up" is the default and the pre-3.14
+ * behaviour. "down" is for a measure where a rise is bad (cost per lead,
+ * negative sentiment, AI anxiety). "neutral" is for a shift that is neither
+ * (a change in share of leads): the sign stays, the hue goes.
+ */
+export type DeltaGoodWhen = "up" | "down" | "neutral";
+
+export function deltaTone(value: number, goodWhen: DeltaGoodWhen = "up"): "good" | "bad" | "neutral" {
+  if (value === 0 || goodWhen === "neutral") return "neutral";
+  const up = value > 0;
+  return up === (goodWhen === "up") ? "good" : "bad";
+}
+
+const DELTA_TEXT = { good: "text-good", bad: "text-bad", neutral: "text-text-2" } as const;
+
 // A delta, with its sign. Deltas always carry + or −, so the direction survives
 // without the colour. A zero delta is an em-dash in muted text, not a green 0.
 export function Delta({
   value,
   suffix = "",
+  goodWhen = "up",
   className = "",
 }: {
   value: number | null | undefined;
   /** "pp" for percentage points, "%" for a percentage. Units, not decoration. */
   suffix?: string;
+  /** Which direction is good. Default "up". */
+  goodWhen?: DeltaGoodWhen;
   className?: string;
 }) {
   if (value === null || value === undefined || value === 0) {
@@ -97,7 +135,7 @@ export function Delta({
   // width of the plus and the column stops lining up.
   const sign = up ? "+" : "−";
   return (
-    <span className={`${DELTA_FACE} ${up ? "text-good" : "text-bad"} ${className}`}>
+    <span className={`${DELTA_FACE} ${DELTA_TEXT[deltaTone(value, goodWhen)]} ${className}`}>
       {sign}
       {Math.abs(value)}
       {suffix}
@@ -109,7 +147,16 @@ export interface NoticeProps {
   tone?: StatusTone;
   /** Mono caps label above the text. Says what KIND of notice this is. */
   label?: ReactNode;
-  children: ReactNode;
+  /** The notice body. Optional when `items` carries the content. */
+  children?: ReactNode;
+  /**
+   * A list of flags, one sentence each (v3.14). The first `max` run inline
+   * after the body; the rest sit behind "+ n more". One notice holding the
+   * list, never a notice per flag.
+   */
+  items?: ReactNode[];
+  /** How many items show before "+ n more". Default 2, the standard's cap. */
+  max?: number;
   className?: string;
 }
 
@@ -120,7 +167,10 @@ export interface NoticeProps {
 // 🔴 ONE NOTICE PER PANEL. A list of flags goes INSIDE one notice, capped at
 // two lines with "+ n more". Four stacked notices is how a panel stops being
 // read at all.
-export function Notice({ tone = "error", label, children, className = "" }: NoticeProps) {
+export function Notice({ tone = "error", label, children, items, max = 2, className = "" }: NoticeProps) {
+  const cap = Math.max(1, Math.floor(max));
+  const shown = items?.slice(0, cap) ?? [];
+  const rest = items?.slice(cap) ?? [];
   return (
     <div className={`border p-4 text-text ${TONE_BORDER[tone]} ${className}`} role="note">
       {label && (
@@ -129,6 +179,38 @@ export function Notice({ tone = "error", label, children, className = "" }: Noti
         </span>
       )}
       {children}
+      {items && items.length > 0 && (
+        <NoticeItems shown={shown} rest={rest} lead={children !== undefined && children !== null} />
+      )}
     </div>
+  );
+}
+
+// The capped list. "+ n more" is a native disclosure, so the part stays
+// server-renderable and needs no client state: the overflow opens in place.
+function NoticeItems({ shown, rest, lead }: { shown: ReactNode[]; rest: ReactNode[]; lead: boolean }) {
+  return (
+    <>
+      {lead && " "}
+      {shown.map((item, i) => (
+        <span key={i} data-notice-item="">
+          {item}{" "}
+        </span>
+      ))}
+      {rest.length > 0 && (
+        <details className="inline [&[open]]:block">
+          <summary className="inline cursor-pointer list-none text-accent hover:underline [&::-webkit-details-marker]:hidden">
+            + {rest.length} more
+          </summary>
+          <span className="mt-2 block">
+            {rest.map((item, i) => (
+              <span key={i} data-notice-item="">
+                {item}{" "}
+              </span>
+            ))}
+          </span>
+        </details>
+      )}
+    </>
   );
 }

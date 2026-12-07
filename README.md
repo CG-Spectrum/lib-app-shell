@@ -62,3 +62,109 @@ Rules that keep it a system rather than fifteen near-copies:
 Edit `src/styles/brand.css`, swap the TTFs in `src/fonts/` if the typefaces
 change, bump the version, tag it, then bump the pin in each consuming app. That
 is the whole surface — no app repo holds a brand value of its own.
+
+## Changelog
+
+### 3.14.0 (minor)
+
+The parts the 2027 app-layer standard v0.2 requires that the package did not
+yet ship. Every addition is opt-in: an existing call renders the same markup
+it did in 3.13.2, asserted by `src/backcompat.test.tsx` (snapshots recorded
+before any of these changes).
+
+**Chart**
+
+- Full v0.2 series budget: three greys (`--color-series-1..3`), the accent,
+  and at most one further hue. `Series.comparator` draws in `--color-info` and
+  is refused without an accent series (info is what the accent is compared
+  against). `Series.tone: "good"` draws in sage for a goodness measure. Two
+  chromatic series at most, five series in all; over budget the chart renders
+  the reason, never a generated colour.
+- New kinds: `hbar` (categories down the side, figure at the bar end),
+  `stacked` and `stack100` (part of a whole, axis in percent), each with a
+  legend when there is more than one series.
+- `Point.accent` accents one mark inside a grey series (the worst drop-off);
+  it spends the panel's one accent.
+- `Point.partial` draws a hollow dashed mark for a period still in progress;
+  `Point.projected` draws a dashed tail. `ChartTable` names both in a word.
+- `markers`: vertical reference lines (`{ at: "Mar" | 2.5, label: "Today",
+  dashed? }`), thin `--color-text-3` rules, labelled.
+- `target` takes a curve, `{ values: (number | null)[], label? }`, as well as
+  a single value. Always a dashed paper line.
+- `ceiling` sets the top of the value axis; `ChartMultiples` uses it to draw
+  small multiples on one shared ceiling (`view="table"` gives the tables).
+- New logic exports: `CHART_SERIES_CEILING`, `chartConfigError`,
+  `chromaticSeriesCount`, `accentPointCount`, `pointColour`, `stackTotals`,
+  `stackSegments`, `targetValues`, `markerIndex`, `sharedCeiling`,
+  `xValueScale`.
+
+**Filters**
+
+- `kind: "range"` row: a range picker with the presets inside it (rule 6,
+  never chips). The trigger always shows the resolved dates, "Last 90 days ·
+  9 Sep to 7 Dec 2026". Custom from/to with Apply; `clearable` (All dates),
+  `min`, `max`. Its own `onChange(range | null)`. Also exported standalone as
+  `RangePicker`.
+- `kind: "search"` row: a labelled search input in the same box as the chips.
+  Its own `onChange(value)`; the caller debounces and matches.
+- Both count in the summary line (`2 active · "open day", Last 7 days ·
+  ...`). Option rows need no `kind` and keep the existing `onChange`.
+- Logic: `standardRangePresets(todayIso)`, `formatRange`, `formatDay`,
+  `matchPreset`, `isValidRange`, `isIsoDate`; types `DateRange`,
+  `RangePreset`. Dates are ISO strings, never `Date`, so a range cannot shift
+  a day across time zones.
+
+**RecordCard**
+
+- `imageKind`: `"portrait"` (default; the mentor mono grade, cover, 4:5,
+  unchanged), `"work"` (student work or a creative: full colour, contain,
+  16:9 well, no grade, crop or overlay, with `credit` rendered `Art · Name`;
+  a missing credit is flagged on the card), `"document"` (A4 aspect, contain,
+  no grade). `imageAlt` overrides the default alt.
+- `children`: a body after the fixed slots (a short `dl`, a quote preview, a
+  Details disclosure). `actions`: a foot pinned to the bottom of the card.
+- `closed`: the whole card at opacity .55, never strike-through.
+
+**Callout** (new part)
+
+- `<Callout figure="41%" caption="of leads came from organic search" />`
+  renders a `<figure>` on the shipped `.callout` class: hero figure, caption
+  in `--color-text-3` on a 48ch measure. `<Callout>statement</Callout>`
+  renders a pulled statement. No tone prop: a callout takes no hue and is not
+  a notice. One per screenful, never two in a row.
+
+**Status, Notice, Delta**
+
+- `Status uncertain`: a trailing `?` after the word ("Below target?") for a
+  reading whose interval crosses a band edge, with "(uncertain)" for screen
+  readers. Same glyph, word and hue as the settled state: no new hue, no new
+  word.
+- `Notice items` + `max` (default 2): one notice holding a list of flags; the
+  first `max` run inline after the body, the rest sit behind a native
+  "+ n more" disclosure (no client state). `children` is now optional.
+- `Delta goodWhen`: `"up"` (default, unchanged), `"down"` (a rise is bad:
+  cost per lead, negative sentiment), `"neutral"` (sign kept, hue dropped).
+  `deltaTone(value, goodWhen)` exported.
+
+**Ledger, Panel**
+
+- `LedgerRow.child`: a child row sharing the parent's columns; the first cell
+  indents one step (40px in all) and every figure stays in its column. The
+  caller orders rows and keeps children with their parent through a sort.
+- `LedgerThumb`: a thumbnail cell sized to the row rung, contained and
+  ungraded, with optional `credit` rendered `Art · Name`.
+- `Panel collapsible` (`true` or `{ defaultOpen, count }`): the head becomes a
+  native Show / Hide disclosure with the count after the title. Actions and
+  "How it's counted" move to the top of the body, since a disclosure summary
+  must not hold other controls.
+
+**Calendar**
+
+- `CalendarEvent.status` (`{ tone, label }`): glyph and word in the week
+  block.
+- `CalendarMonth` (new part): a month grid (`month: "2026-12"`, Monday-first
+  by default) with dated events, all-day `context` lines, `today` marked on
+  its number, a status slot per block, and `+ n more` past `maxPerDay` (3).
+  Same block device as the week view: neutral rule, accent only when
+  selected, type named in text. Logic: `monthGrid`, `weekdayLabels`,
+  `addIsoDays`, `isoWeekday`, `MONTH_CELL_MAX`.

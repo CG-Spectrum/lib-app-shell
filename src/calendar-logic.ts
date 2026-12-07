@@ -1,3 +1,4 @@
+import type { StatusTone } from "./Status";
 // Calendar layout: overlap clustering, lane assignment, out-of-hours banding
 // and the busiest-day mark.
 //
@@ -26,6 +27,11 @@ export interface CalendarEvent {
   type?: string;
   cancelled?: boolean;
   selected?: boolean;
+  /**
+   * A status in the block (v3.14): glyph and word, from the one-word table
+   * or a domain word taking the nearest tone ("Pencilled", "Built").
+   */
+  status?: { tone: StatusTone; label: string };
 }
 
 /**
@@ -150,3 +156,52 @@ export const OWNER_COLLAPSE_AFTER = 6;
 export function shouldCollapseOwners(count: number): boolean {
   return count > OWNER_COLLAPSE_AFTER;
 }
+
+// ── Month layout (v3.14) ─────────────────────────────────────────────────────
+//
+// Dates are ISO calendar strings, never Date objects at the boundary, for the
+// same reason as the filter range: a month built in UTC on the server must not
+// start a day early in Melbourne.
+
+/** ISO date `days` after `iso`. */
+export function addIsoDays(iso: string, days: number): string {
+  const [y, m, d] = iso.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
+}
+
+/** 0 = Sunday … 6 = Saturday. */
+export function isoWeekday(iso: string): number {
+  const [y, m, d] = iso.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+}
+
+/**
+ * The weeks a month view draws: whole weeks, starting on `weekStartsOn`
+ * (Monday by default), covering every day of `month` ("2026-12"). Leading and
+ * trailing days belong to the neighbouring months and are drawn dimmed.
+ */
+export function monthGrid(month: string, weekStartsOn: 0 | 1 = 1): string[][] {
+  if (!/^\d{4}-\d{2}$/.test(month)) throw new Error(`monthGrid: "${month}" is not YYYY-MM`);
+  const first = `${month}-01`;
+  const lead = (isoWeekday(first) - weekStartsOn + 7) % 7;
+  let day = addIsoDays(first, -lead);
+  const weeks: string[][] = [];
+  do {
+    const week: string[] = [];
+    for (let i = 0; i < 7; i++) {
+      week.push(day);
+      day = addIsoDays(day, 1);
+    }
+    weeks.push(week);
+  } while (day.slice(0, 7) === month);
+  return weeks;
+}
+
+/** Day-of-week headers for a grid, in order. */
+export function weekdayLabels(weekStartsOn: 0 | 1 = 1): string[] {
+  const names = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  return Array.from({ length: 7 }, (_, i) => names[(i + weekStartsOn) % 7]);
+}
+
+/** Above this, a month cell shows "+ n more" rather than growing. */
+export const MONTH_CELL_MAX = 3;

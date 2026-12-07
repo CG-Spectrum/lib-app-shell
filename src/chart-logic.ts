@@ -65,6 +65,23 @@ export interface Point {
   /** Category or time label, as it appears on the axis. */
   label: string;
   value: number;
+  /**
+   * Accent ONE mark inside a grey series: the worst drop-off, the stage the
+   * panel is about. Bar kinds fill the bar in the mark; a line takes a square
+   * marker. ⚖️ Spends the panel's one accent, so it cannot sit beside an
+   * accent series or a second accented point.
+   */
+  accent?: boolean;
+  /**
+   * The period is not over (this month to date). Drawn HOLLOW and dashed, so
+   * a short bar is not read as a bad month. The table names it in words.
+   */
+  partial?: boolean;
+  /**
+   * A forecast, not a measurement. A line reaches it on a dashed segment; a
+   * bar is drawn hollow. The table names it in words.
+   */
+  projected?: boolean;
 }
 
 export interface Series {
@@ -79,6 +96,20 @@ export interface Series {
   accent?: boolean;
   /** Previous period. Dashed, same grey, so it reads as a comparison. */
   previous?: boolean;
+  /**
+   * The single thing the accent series is compared against, in
+   * `--color-info`: this period against last, segment against segment.
+   * ⚖️ Info is a comparator, not a palette: at most one, and only beside an
+   * accent series. Without the accent there is nothing to compare it TO.
+   */
+  comparator?: boolean;
+  /**
+   * `"good"` draws the series in sage, `--color-good`, because the measure is
+   * itself a goodness judgement (percent positive, pass rate, on track).
+   * ⛔ Never on a count, a volume, a funnel stage or cash: sage tells the
+   * reader a bigger number is better, which there is false. At most one.
+   */
+  tone?: "good";
 }
 
 /**
@@ -87,8 +118,33 @@ export interface Series {
  * carry no independent identity.
  */
 export function greySeriesCount(series: readonly Series[]): number {
-  return series.filter((s) => !s.accent && !s.previous).length;
+  return series.filter((s) => !isChromatic(s) && !s.previous).length;
 }
+
+/** A series drawn in a hue rather than on the grey ramp. */
+function isChromatic(s: Series): boolean {
+  return Boolean(s.accent || s.comparator || s.tone === "good");
+}
+
+/**
+ * Chromatic series in a set: accent, info comparator, sage goodness series.
+ * ⚖️ "Two chromatic series, never three" (standard, Charts 4).
+ */
+export function chromaticSeriesCount(series: readonly Series[]): number {
+  return series.filter(isChromatic).length;
+}
+
+/** Points marked `accent` across every series. */
+export function accentPointCount(series: readonly Series[]): number {
+  return series.reduce((n, s) => n + s.points.filter((p) => p.accent).length, 0);
+}
+
+/**
+ * The ceiling: three greys, the accent and info. A sixth series asks the
+ * reader to hold too much. Previous-period series ride on their solid
+ * counterpart and do not count.
+ */
+export const CHART_SERIES_CEILING = 5;
 
 export function accentSeriesCount(series: readonly Series[]): number {
   return series.filter((s) => s.accent).length;
@@ -107,6 +163,28 @@ export function seriesBudgetError(series: readonly Series[]): string | null {
   if (accentSeriesCount(series) > 1) {
     return "More than one accent series: if two series are the point, neither is.";
   }
+  // Everything below concerns parts added in v3.14 and cannot fire on a set
+  // that uses none of them, so existing callers see exactly the old messages.
+  if (accentSeriesCount(series) + accentPointCount(series) > 1) {
+    return "More than one accent mark: an accented point spends the panel's one accent, so it cannot sit beside an accent series or another accented point.";
+  }
+  const comparators = series.filter((s) => s.comparator).length;
+  if (comparators > 1) {
+    return "More than one info comparator: info is the single thing the accent series is compared against, not a palette.";
+  }
+  if (comparators === 1 && accentSeriesCount(series) === 0) {
+    return "An info comparator with no accent series: info marks what the accent is compared against, so mark the series it is compared with as the accent.";
+  }
+  if (series.filter((s) => s.tone === "good").length > 1) {
+    return "More than one sage series: sage marks the one goodness measure. Put the others on the grey ramp.";
+  }
+  if (chromaticSeriesCount(series) > 2) {
+    return "Three chromatic series: a chart carries the accent and, at most, one other hue (the info comparator or a sage goodness series). Move the rest to the grey ramp.";
+  }
+  const identities = series.filter((s) => !s.previous).length;
+  if (identities > CHART_SERIES_CEILING) {
+    return `${identities} series: five is the ceiling. Fold the tail into "Other", split the panel, or go to small multiples.`;
+  }
   return null;
 }
 
@@ -114,10 +192,121 @@ export function seriesBudgetError(series: readonly Series[]): string | null {
 export function seriesColour(series: readonly Series[], index: number): string {
   const s = series[index];
   if (s?.accent) return "var(--color-accent-mark)";
+  if (s?.comparator) return "var(--color-info)";
+  if (s?.tone === "good") return "var(--color-good)";
   // Colour follows the ENTITY, not its rank among the survivors: index within
   // the declared set, so filtering a series out never repaints the others.
-  const greyIndex = series.slice(0, index).filter((x) => !x.accent).length;
+  const greyIndex = series.slice(0, index).filter((x) => !isChromatic(x)).length;
   return SERIES_GREY[greyIndex % SERIES_GREY.length];
+}
+
+/** The colour of one mark: the accent when the point is accented, else its series'. */
+export function pointColour(series: readonly Series[], index: number, point: Point): string {
+  return point.accent ? "var(--color-accent-mark)" : seriesColour(series, index);
+}
+
+// ── Stacks ───────────────────────────────────────────────────────────────────
+
+/**
+ * Per-category totals across the series that stack. Previous-period series
+ * never stack: a last-year figure piled on this year's is a sum of nothing.
+ */
+export function stackTotals(series: readonly Series[]): number[] {
+  const stacked = series.filter((s) => !s.previous);
+  const n = Math.max(0, ...stacked.map((s) => s.points.length));
+  return Array.from({ length: n }, (_, j) =>
+    stacked.reduce((sum, s) => sum + Math.max(0, s.points[j]?.value ?? 0), 0),
+  );
+}
+
+export interface StackSegment {
+  key: string;
+  /** Index of the series in the declared set, for its colour. */
+  seriesIndex: number;
+  /** Bottom and top of the segment, in data units (or percent, for share). */
+  y0: number;
+  y1: number;
+}
+
+/**
+ * Segments for category `j`, bottom up in declaration order. `share` scales
+ * each category to 100, so a 100% stack reads as part of a whole.
+ *
+ * 🔴 NEGATIVE VALUES ARE CLAMPED TO ZERO. A stack is parts of a whole and a
+ * negative part has no length; a set that needs one is not a stack.
+ */
+export function stackSegments(series: readonly Series[], j: number, share = false): StackSegment[] {
+  const total = stackTotals(series)[j] ?? 0;
+  let y = 0;
+  const out: StackSegment[] = [];
+  series.forEach((s, seriesIndex) => {
+    if (s.previous) return;
+    const raw = Math.max(0, s.points[j]?.value ?? 0);
+    const v = share ? (total === 0 ? 0 : (raw / total) * 100) : raw;
+    out.push({ key: s.key, seriesIndex, y0: y, y1: y + v });
+    y += v;
+  });
+  return out;
+}
+
+// ── Targets, reference lines and shared ceilings ────────────────────────────
+
+/**
+ * A target is one value (a flat dashed line) or a curve, one value per
+ * category (the cumulative target a pacing chart is read against). Null in a
+ * curve leaves a gap rather than inventing a value.
+ */
+export type ChartTarget =
+  | { value: number; label?: string }
+  | { values: (number | null)[]; label?: string };
+
+/** Every value a target reaches, for the domain. */
+export function targetValues(target: ChartTarget | undefined): number[] {
+  if (!target) return [];
+  if ("values" in target) return target.values.filter((v): v is number => typeof v === "number");
+  return [target.value];
+}
+
+/**
+ * A vertical reference line on the category axis: "Today", "Deadline", a
+ * change of method. Solid by default; `dashed` for a soft boundary.
+ * `at` is a category label, or an index (fractional between two categories).
+ */
+export interface ChartMarker {
+  at: string | number;
+  label: string;
+  dashed?: boolean;
+}
+
+/** Category position of a marker, or null when its label is not on the axis. */
+export function markerIndex(at: string | number, labels: readonly string[]): number | null {
+  if (typeof at === "number") return Number.isFinite(at) ? at : null;
+  const i = labels.indexOf(at);
+  return i === -1 ? null : i;
+}
+
+/**
+ * One ceiling for a set of small multiples, so the panels compare. Each
+ * multiple drawing to its own maximum makes a 40 and a 400 the same height,
+ * which is the whole of what small multiples exist to avoid.
+ */
+export function sharedCeiling(
+  sets: readonly (readonly Series[])[],
+  stacked = false,
+  /** Further values the ceiling must clear: targets. */
+  extra: readonly number[] = [],
+): number {
+  const values = sets.flatMap((set) =>
+    stacked ? stackTotals(set) : set.flatMap((s) => s.points.map((p) => p.value)),
+  );
+  return yDomain([...values, ...extra])[1];
+}
+
+/** Map a value to an x pixel, left to right, for horizontal bars. */
+export function xValueScale(value: number, [min, max]: [number, number], width: number): number {
+  if (max <= min) return 0;
+  const clamped = Math.max(min, Math.min(max, value));
+  return ((clamped - min) / (max - min)) * width;
 }
 
 /**
@@ -175,4 +364,31 @@ export function band(index: number, count: number, width: number, gap = 2) {
   const slot = width / count;
   const w = Math.max(1, slot - gap);
   return { x: index * slot + gap / 2, w };
+}
+
+export type ChartKind = "line" | "bar" | "hbar" | "stacked" | "stack100";
+
+/**
+ * Why a kind cannot draw this configuration, or null. Like the budget, a
+ * reason the panel can act on rather than a chart that quietly lies.
+ */
+export function chartConfigError(
+  kind: ChartKind,
+  series: readonly Series[],
+  options: { markers?: readonly ChartMarker[]; target?: ChartTarget } = {},
+): string | null {
+  const stacked = kind === "stacked" || kind === "stack100";
+  if (stacked && series.some((s) => s.previous)) {
+    return "A previous-period series cannot stack: last year piled on this year is a sum of nothing. Draw it as a line, or as its own chart beside this one.";
+  }
+  if (kind === "hbar" && options.markers?.length) {
+    return "Reference lines mark a position on the category axis, and a horizontal bar chart runs its categories down the side. Use target for a value line.";
+  }
+  if ((kind === "hbar" || kind === "stack100") && options.target && "values" in options.target) {
+    return "A target curve needs categories along the x axis and values up the y. Use a single target value here.";
+  }
+  if (kind === "stack100" && options.target) {
+    return "A 100% stack has no target: every bar reaches 100 by construction.";
+  }
+  return null;
 }

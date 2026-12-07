@@ -24,7 +24,10 @@ export type { AppNotifications } from "./notifications";
 // ended up with 22 tables and 14 charts. See src/styles/ADHERENCE.md.
 export { Panel, PanelGrid } from "./Panel";
 export type { PanelProps } from "./Panel";
-export { Status, Notice, Delta } from "./Status";
+export { Status, Notice, Delta, deltaTone } from "./Status";
+export type { DeltaGoodWhen } from "./Status";
+export { Callout } from "./Callout";
+export type { CalloutProps } from "./Callout";
 export { Button } from "./Button";
 export type { ButtonProps } from "./Button";
 export { buttonClassName, pressedClassName } from "./button-logic";
@@ -35,6 +38,7 @@ export type { KpiProps, KpiState } from "./Kpi";
 export {
   Ledger,
   LedgerBar,
+  LedgerThumb,
   EXPAND_COLUMN_WIDTH,
   detailPanelId,
   expandLabel,
@@ -45,8 +49,16 @@ export {
   isWrapColumn,
 } from "./Ledger";
 export type { LedgerProps, LedgerColumn, LedgerRow, LedgerExpand, SortDirection } from "./Ledger";
-export { Filters, Segmented } from "./Filters";
-export type { FiltersProps, FilterDimension, SegmentedProps } from "./Filters";
+export { Filters, Segmented, RangePicker } from "./Filters";
+export type {
+  FiltersProps,
+  FilterDimension,
+  FilterRangeDimension,
+  FilterSearchDimension,
+  AnyFilterDimension,
+  RangePickerProps,
+  SegmentedProps,
+} from "./Filters";
 export {
   ALL,
   FILTER_LABEL_WIDTH,
@@ -56,19 +68,36 @@ export {
   isAllSelected,
   nextSelection,
   shouldCollapse,
+  standardRangePresets,
+  formatRange,
+  formatDay,
+  matchPreset,
+  isValidRange,
+  isIsoDate,
 } from "./filters-logic";
-export type { FilterOption, ActiveDimension } from "./filters-logic";
-export { Chart, ChartTable } from "./Chart";
-export type { ChartProps, ChartView } from "./Chart";
+export type { FilterOption, ActiveDimension, DateRange, RangePreset } from "./filters-logic";
+export { Chart, ChartTable, ChartLegend, ChartMultiples } from "./Chart";
+export type { ChartProps, ChartView, ChartMultiplesProps } from "./Chart";
 export { ChartPanel } from "./ChartPanel";
 export type { ChartPanelProps } from "./ChartPanel";
 export {
   CHART_SERIES_BUDGET,
+  CHART_SERIES_CEILING,
   SERIES_GREY,
   seriesBudgetError,
+  chartConfigError,
   seriesColour,
+  pointColour,
   greySeriesCount,
   accentSeriesCount,
+  chromaticSeriesCount,
+  accentPointCount,
+  stackTotals,
+  stackSegments,
+  targetValues,
+  markerIndex,
+  sharedCeiling,
+  xValueScale,
   yDomain,
   yTicks,
   yScale,
@@ -76,9 +105,9 @@ export {
   band,
   niceCeiling,
 } from "./chart-logic";
-export type { Series, Point } from "./chart-logic";
-export { Calendar } from "./Calendar";
-export type { CalendarProps } from "./Calendar";
+export type { Series, Point, ChartKind, ChartTarget, ChartMarker, StackSegment } from "./chart-logic";
+export { Calendar, CalendarMonth } from "./Calendar";
+export type { CalendarProps, CalendarMonthProps, CalendarMonthEvent } from "./Calendar";
 export {
   DAY_START_MIN,
   DAY_END_MIN,
@@ -92,10 +121,15 @@ export {
   isOutOfHours,
   busiestDay,
   shouldCollapseOwners,
+  monthGrid,
+  weekdayLabels,
+  addIsoDays,
+  isoWeekday,
+  MONTH_CELL_MAX,
 } from "./calendar-logic";
 export type { CalendarEvent, LaneAssignment } from "./calendar-logic";
 export { RecordCard, RecordGrid } from "./RecordCard";
-export type { RecordCardProps } from "./RecordCard";
+export type { RecordCardProps, RecordImageKind } from "./RecordCard";
 export {
   DEFAULT_K,
   SKIN_TARGET,

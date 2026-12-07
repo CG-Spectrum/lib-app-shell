@@ -161,6 +161,14 @@ export interface LedgerRow {
   marked?: boolean;
   /** Closed records dim as a whole, rather than striking through every field. */
   closed?: boolean;
+  /**
+   * A child of the row above it, sharing the parent's columns (v3.14): the
+   * first cell indents one spacing step (24px) and every figure stays in its
+   * column, so a campaign and its ad sets read down the same Spend column.
+   * The caller orders rows (children straight after their parent) and keeps
+   * them together through a sort; the table does not reorder.
+   */
+  child?: boolean;
 }
 
 export type SortDirection = "asc" | "desc";
@@ -176,7 +184,7 @@ export type SortDirection = "asc" | "desc";
  *
  * ⛔ WHAT IT IS NOT FOR.
  * - **Child rows sharing the columns.** A parent with children that line up in
- *   the same number columns is a different design and does not exist yet; the
+ *   the same number columns is `LedgerRow.child` (v3.14), not a panel; the
  *   panel is free-form content, not a nested `<tbody>`.
  * - **In-cell disclosure.** A `<details>` inside ONE cell is a separate gap.
  * - **A per-row action menu.** A popover is not a panel; every body cell is
@@ -514,6 +522,7 @@ export function Ledger<T extends LedgerRow, K extends string = string>({
               <tr
                 key={row.key}
                 aria-selected={row.selected || undefined}
+                data-child={row.child || undefined}
                 style={{ height: "var(--density-row)" }}
                 className={[
                   "border-b border-border",
@@ -574,10 +583,15 @@ export function Ledger<T extends LedgerRow, K extends string = string>({
                   const Cell = asHeader ? "th" : "td";
                   const wrapCell = isWrapColumn(c);
                   const step = asHeader || !c.heat ? 0 : heatStep(c.heat(row));
+                  // A child row indents its first cell by one step past the
+                  // cell's own 16px. Inline, so it beats px-4 without a
+                  // utility-order race.
+                  const indent = Boolean(row.child) && i === 0;
                   const style = {
                     ...(sticky ? { left: stickyLeft(true) } : null),
                     ...(wraps ? WRAP_ROW_PADDING : null),
                     ...(step ? { backgroundColor: HEAT_FILL[step] } : null),
+                    ...(indent ? { paddingLeft: CHILD_INDENT } : null),
                   };
                   return (
                     <Cell
@@ -585,7 +599,7 @@ export function Ledger<T extends LedgerRow, K extends string = string>({
                       scope={asHeader ? "row" : undefined}
                       title={c.titleOf?.(row)}
                       data-heat={step || undefined}
-                      style={sticky || wraps || step ? style : undefined}
+                      style={sticky || wraps || step || indent ? style : undefined}
                       className={[
                         wrapCell
                           ? "whitespace-normal break-words px-4 font-normal"
@@ -694,6 +708,38 @@ export function Ledger<T extends LedgerRow, K extends string = string>({
     </div>
   );
 }
+
+/** First-cell padding of a child row: the cell's 16px plus one 24px step. */
+const CHILD_INDENT = "40px";
+
+/**
+ * A thumbnail in a cell, sized to the row rung so the row height never moves
+ * (v3.14). Contained on the recessed well, in full colour: never graded,
+ * cropped or overlaid, because a thumbnail is as likely to be student work as
+ * a post image. Student work carries `credit`, rendered "Art · Name" beside
+ * it (W.04), in mono but not caps — a name in caps is the imported-text
+ * mistake.
+ */
+export function LedgerThumb({ src, alt = "", credit }: { src: string; alt?: string; credit?: string }) {
+  return (
+    <span className="inline-flex min-w-0 max-w-full items-center gap-2 align-middle">
+      <span
+        className="inline-grid shrink-0 place-items-center overflow-hidden bg-surface-3"
+        style={{ width: THUMB_SIZE, height: THUMB_SIZE }}
+      >
+        {/* eslint-disable-next-line @next/next/no-img-element -- the package
+            cannot depend on an app's image loader config. */}
+        <img src={src} alt={alt || (credit ? `Art by ${credit}` : "")} className="h-full w-full object-contain" />
+      </span>
+      {credit && (
+        <span className="min-w-0 truncate font-mono text-[10px] tracking-[0.06em] text-text-3">Art · {credit}</span>
+      )}
+    </span>
+  );
+}
+
+/** The row rung less 8px, so a thumbnail clears the row's hairlines. */
+const THUMB_SIZE = "calc(var(--density-row) - 8px)";
 
 // An inline bar in a cell. Grey, because a bar in a table is data and the
 // accent is spoken for. Width is a share of the column's own maximum, so bars
