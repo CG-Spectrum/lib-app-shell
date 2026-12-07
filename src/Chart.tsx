@@ -2,19 +2,26 @@
 import type { ReactNode } from "react";
 import {
   chartConfigError,
+  foldRank,
+  foldSeries,
+  hasValue,
+  intervalDomain,
   seriesBudgetError,
   seriesColour,
+  seriesValues,
   sharedCeiling,
   stackTotals,
   targetValues,
   yDomain,
   yTicks,
+  type ChartFold,
   type ChartKind,
   type ChartMarker,
   type ChartTarget,
+  type Point,
   type Series,
 } from "./chart-logic";
-import type { ChartModel } from "./chart-draw";
+import { INTERVAL_ROW_PX, NO_DATA, intervalRowCount, type ChartModel } from "./chart-draw";
 import { ChartCanvas } from "./ChartCanvas";
 import { Notice } from "./Status";
 
@@ -43,7 +50,9 @@ import { Notice } from "./Status";
 // labels or a table view. This ships both. Identity never rests on colour.
 //
 // ⚖️ KINDS (v3.14): line, bar, hbar (ranked categories, value at the bar end),
-// stacked, and stack100 (part of a whole). Partial periods draw hollow and
+// stacked, and stack100 (part of a whole). v3.16 adds grouped (series side by
+// side per category) and interval (an estimate and its range per row, for A/B
+// tests). Partial periods draw hollow and
 // dashed; projected points draw on a dashed tail. Reference lines (Today,
 // Deadline) are thin rules in --color-text-3, never a hue. A target is a
 // dashed PAPER line, one value or a curve — ⛔ never amber.
@@ -86,7 +95,18 @@ export interface ChartProps {
   title: string;
   /** Formats a value for ticks, labels and the table. */
   format?: (value: number) => string;
+  /**
+   * Fold the grey tail into one "Other (n)" series (v3.16): `{ keep: 2 }`
+   * keeps the two largest grey series and sums the rest, so a set of unknown
+   * size (theme trends, regions) never breaks the budget. See foldSeries.
+   */
+  fold?: ChartFold;
   className?: string;
+}
+
+/** The series a chart draws: folded when the caller asked for it. */
+export function drawnSeries(series: Series[], fold: ChartFold | undefined): Series[] {
+  return fold ? foldSeries(series, fold) : series;
 }
 
 /**
@@ -103,8 +123,25 @@ export function chartModel({
   ceiling,
   title,
   format = (v) => String(v),
-}: Omit<ChartProps, "unit" | "className">): ChartModel {
-  const points = series.flatMap((s) => s.points.map((p) => p.value));
+}: Omit<ChartProps, "unit" | "className" | "fold">): ChartModel {
+  // Gaps (null) never reach the domain: a missing month is not a zero.
+  const points = seriesValues(series);
+  if (kind === "interval") {
+    const ref = target as { value: number; label?: string } | undefined;
+    const ends = series.flatMap((s) => s.points.flatMap((p) => [p.low, p.high].filter(hasValue)));
+    const auto = intervalDomain([...points, ...ends, ...(ref ? [ref.value] : [])]);
+    const domain: [number, number] = [auto[0], Math.max(auto[1], ceiling ?? auto[1])];
+    return {
+      kind,
+      series,
+      plotH: height ?? Math.max(INTERVAL_ROW_PX * 2, intervalRowCount(series) * INTERVAL_ROW_PX),
+      domain,
+      ticks: yTicks(domain).map((t) => ({ value: t, text: format(t) })),
+      valueText: series.map((s) => s.points.map((p) => (hasValue(p.value) ? format(p.value) : NO_DATA))),
+      target: ref,
+      title,
+    };
+  }
   if (kind === "hbar") {
     const hTarget = target as { value: number; label?: string } | undefined;
     const rows = series[0]?.points.length ?? 0;
@@ -116,7 +153,7 @@ export function chartModel({
       plotH: height ?? Math.max(56, rows * 28),
       domain,
       ticks: yTicks(domain).map((t) => ({ value: t, text: format(t) })),
-      valueText: series.map((s) => s.points.map((p) => format(p.value))),
+      valueText: series.map((s) => s.points.map((p) => (hasValue(p.value) ? format(p.value) : NO_DATA))),
       target: hTarget,
       title,
     };
@@ -141,7 +178,7 @@ export function chartModel({
 
 export function Chart({
   kind,
-  series,
+  series: declared,
   height,
   target,
   markers,
@@ -149,8 +186,10 @@ export function Chart({
   unit,
   title,
   format = (v) => String(v),
+  fold,
   className = "",
 }: ChartProps) {
+  const series = drawnSeries(declared, fold);
   const budgetError = seriesBudgetError(series) ?? chartConfigError(kind, series, { markers, target });
   if (budgetError) {
     // The numbers are still true when the shape is not drawable, so the panel
@@ -163,7 +202,8 @@ export function Chart({
   }
 
   const points = series.flatMap((s) => s.points.map((p) => p.value));
-  if (points.length === 0) {
+  // Every value a gap is as empty as no values at all.
+  if (points.length === 0 || !points.some(hasValue)) {
     return (
       <div className={`py-6 text-[13px] text-text-3 ${className}`}>
         Nothing to plot for this selection.
@@ -175,13 +215,19 @@ export function Chart({
 
   // A legend for the kinds whose marks have no line end to carry a label:
   // stacks, and grouped horizontal bars.
-  const legend = kind === "hbar" ? series.length > 1 : (kind === "stacked" || kind === "stack100") && series.length > 1;
+  const legend =
+    kind === "hbar"
+      ? series.length > 1
+      : (kind === "stacked" || kind === "stack100" || kind === "grouped") && series.length > 1;
+  const notes = kind === "interval" || kind === "hbar" ? [] : (markers ?? []).filter((m) => m.note);
 
   return (
     <figure className={`m-0 min-w-0 ${className}`}>
       <ChartCanvas model={model} />
 
       {legend && <ChartLegend series={series} />}
+
+      {notes.length > 0 && <ChartNotes markers={notes} />}
 
       {unit && (
         <figcaption className="mt-2 font-mono text-[10px] uppercase tracking-[0.14em] text-text-3">
@@ -210,8 +256,26 @@ export function ChartLegend({ series }: { series: Series[] }): ReactNode {
   );
 }
 
+/**
+ * The annotations on a chart's reference lines, in full (v3.16): the label
+ * in mono caps, the note in the body face. On the chart a note truncates to
+ * the room beside its line; here it never does.
+ */
+export function ChartNotes({ markers }: { markers: ChartMarker[] }): ReactNode {
+  return (
+    <ul className="m-0 mt-3 flex list-none flex-col gap-1 p-0" data-chart-notes="">
+      {markers.map((m) => (
+        <li key={`${m.label}-${String(m.at)}`} className="flex min-w-0 flex-wrap items-baseline gap-2">
+          <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-text-3">{m.label}</span>
+          <span className="min-w-0 text-[13px] text-text-2">{m.note}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 export interface ChartMultiplesProps {
-  kind: Exclude<ChartKind, "hbar">;
+  kind: Exclude<ChartKind, "hbar" | "interval">;
   /** One entry per multiple. Every set should declare the same series. */
   panels: { key: string; title: string; series: Series[]; target?: ChartTarget }[];
   /** Names the set for screen readers. */
@@ -222,6 +286,12 @@ export interface ChartMultiplesProps {
   format?: (value: number) => string;
   /** "table" renders each multiple's ChartTable: every chart has a table. */
   view?: "chart" | "table";
+  /**
+   * Fold each multiple's grey tail into "Other" (v3.16), ranked on the totals
+   * across ALL the multiples, so every panel keeps the same series and they
+   * still compare.
+   */
+  fold?: ChartFold;
   className?: string;
 }
 
@@ -241,8 +311,13 @@ export function ChartMultiples({
   markers,
   format,
   view = "chart",
+  fold,
   className = "",
 }: ChartMultiplesProps) {
+  if (fold) {
+    const rank = foldRank(panels.map((p) => p.series));
+    panels = panels.map((p) => ({ ...p, series: foldSeries(p.series, fold, rank) }));
+  }
   const stacked = kind === "stacked" || kind === "stack100";
   const ceiling =
     kind === "stack100"
@@ -294,11 +369,15 @@ export function ChartTable({
   series,
   title,
   format = (v) => String(v),
+  kind,
 }: {
   series: Series[];
   title: string;
   format?: (value: number) => string;
+  /** The chart's kind. An interval chart's table lists rows with their ranges (v3.16). */
+  kind?: ChartKind;
 }) {
+  if (kind === "interval") return <IntervalTable series={series} title={title} format={format} />;
   const labels = series[0]?.points.map((p) => p.label) ?? [];
   return (
     <table className="w-full border-collapse tabular-nums">
@@ -340,11 +419,76 @@ export function ChartTable({
                 key={s.key}
                 className="whitespace-nowrap px-4 text-right text-[length:var(--density-body)] text-text-2"
               >
-                {s.points[j] ? format(s.points[j].value) : "—"}
+                {cellText(s.points[j], format)}
               </td>
             ))}
           </tr>
         ))}
+      </tbody>
+    </table>
+  );
+}
+
+/** A table cell's figure: the value, "No data" for a gap, a dash when the series has no point there. */
+function cellText(p: Point | undefined, format: (value: number) => string): string {
+  if (!p) return "—";
+  return hasValue(p.value) ? format(p.value) : NO_DATA;
+}
+
+const TH = "border-b border-border-strong px-4 py-3 font-mono text-[10px] uppercase tracking-[0.14em] text-text-3";
+const TD_NUM = "whitespace-nowrap px-4 text-right font-mono text-[length:var(--density-data)] font-medium text-text-2";
+
+/**
+ * The interval chart's table: one row per point, its group when there are
+ * several, the estimate, and the range written "low to high". Same rows, same
+ * order as the chart.
+ */
+function IntervalTable({
+  series,
+  title,
+  format,
+}: {
+  series: Series[];
+  title: string;
+  format: (value: number) => string;
+}) {
+  const grouped = series.length > 1;
+  return (
+    <table className="w-full border-collapse tabular-nums">
+      <caption className="sr-only">{title}</caption>
+      <thead>
+        <tr>
+          <th scope="col" className={`${TH} text-left`}>
+            Row
+          </th>
+          {grouped && (
+            <th scope="col" className={`${TH} text-left`}>
+              Group
+            </th>
+          )}
+          <th scope="col" className={`${TH} text-right`}>
+            Estimate
+          </th>
+          <th scope="col" className={`${TH} text-right`}>
+            Range
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        {series.flatMap((s) =>
+          s.points.map((p, j) => (
+            <tr key={`${s.key}-${j}`} style={{ height: "var(--density-row)" }} className="border-b border-border">
+              <th scope="row" className="whitespace-nowrap px-4 text-left text-[length:var(--density-body)] font-normal text-text-2">
+                {p.label}
+              </th>
+              {grouped && <td className="whitespace-nowrap px-4 text-[length:var(--density-body)] text-text-2">{s.label}</td>}
+              <td className={TD_NUM}>{hasValue(p.value) ? format(p.value) : NO_DATA}</td>
+              <td className={TD_NUM}>
+                {hasValue(p.low) && hasValue(p.high) ? `${format(p.low)} to ${format(p.high)}` : NO_DATA}
+              </td>
+            </tr>
+          )),
+        )}
       </tbody>
     </table>
   );

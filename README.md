@@ -65,6 +65,31 @@ is the whole surface — no app repo holds a brand value of its own.
 
 ## Changelog
 
+### 3.16.0 (minor)
+
+The parts the Marketing app's 2027 pass 3 had to defer. Every addition is
+opt-in: an existing call renders the markup it did in 3.15.0, asserted by
+`src/backcompat.test.tsx` with no snapshot updated. Tests in `src/v316.test.tsx`.
+
+**Charts**
+
+- **Gaps.** `Point.value` is `number | null`. A line breaks at null (the pen lifts; it never dives to zero or bridges the gap) and a point with a gap on both sides takes a small square. Bars, grouped bars and stack segments skip a null; hbar and interval rows say "No data"; `ChartTable` says "No data". Gaps never enter the domain. Works with markers and in `ChartMultiples`. New helpers: `hasValue`, `seriesValues`, `valueRuns`.
+- ⚠️ Type change: code that reads `point.value` from a `Point` as a `number` now sees `number | null` and must handle the gap.
+- **"Other" fold.** `fold={{ keep: 2, label?: "Other" }}` on `Chart`, `ChartPanel` and `ChartMultiples` keeps the `keep` largest grey series (by total, largest first so it takes series-1) and sums the rest into one grey "Other (n)" series on the weakest step. Chromatic and previous-period series are never folded. Folds only when it removes at least two series. `ChartMultiples` ranks on the totals across all panels so every panel keeps the same series. `ChartPanel`'s table shows the folded set. Exported as `foldSeries`, `foldRank`, `OTHER_KEY`, `ChartFold`.
+- **`kind: "interval"`.** One row per point: the estimate as a square on a `low` to `high` rule (`Point.low`, `Point.high`), the formatted estimate in the right gutter. Several series are several groups (one A/B test each) under a heading row. The leader is `Point.accent`, and is never colour alone: larger square, heavier rule, label in full ink. `target` (single value) draws the labelled reference line, default label "Reference". The axis is not zero-based (`intervalDomain`). The table lists Row, Group, Estimate and Range ("4.1 to 5.2"). Series accent, comparator, tone, previous, markers and target curves are refused with a reason.
+- **`kind: "grouped"`.** Several series side by side per category, square bars, 1px between bars and a wider gap between groups, legend under the chart. A previous-period series is refused (a dashed bar would read as partial).
+- **Annotation lines.** `ChartMarker.note`: the note draws under the marker label, truncated to the room beside the line, and is listed in full under the chart (`ChartNotes`). A marker without a note renders as before.
+- **`ChartPanel table`.** `table?: ReactNode` replaces the generated table in the table view. It is still the chart's table: same numbers, same order, more columns allowed.
+
+**Cards, ledger, panels**
+
+- **`RecordGrid columns`** takes `6` (2, 3, 4, then 6 at `xl`) and `"auto"` (`repeat(auto-fill, minmax(220px, 1fr))`). Default still 4.
+- **`RecordCard imageKind="person"`.** A student or other non-mentor photo: square crop, cover, no mono grade (MP.07), no credit. `imageAlt` is required; without it the card shows the "Alt text missing" warning status under the photo.
+- **`LedgerBar accent`.** Fills the inline bar in `--color-accent-mark`. ⛔ One accented bar per panel, on the row the panel's written rule singles out; it spends the panel's one accent. Pair it with `marked` on the row so the bar is never the only signal.
+- **Ledger cell note.** `LedgerColumn.note?: (row) => ReactNode` sets a short second line under the value: body face, 12px, `--color-text-3`, one line, truncated. A row with a note grows past the density rung.
+- **Controlled collapsible `Panel`.** `open` and `onOpenChange`: setting `open` makes the panel collapsible, and a click or Enter on the head calls `onOpenChange(next)` instead of toggling, so the app can remember the state. Uncontrolled `collapsible` is unchanged.
+- **`Section`.** Groups panels under a heading with an optional lede, plus freshness, one "How it's counted" link and actions for the whole group. `heading="label"` (default, the standard's Label: mono 500 10 caps, text-3) or `"title"` (the Panel head, Notch 22). No fill, rule or number: not a section opener (X.01). 24px above a following section, 12px under the head and the lede.
+
 ### 3.15.0 (minor)
 
 - **Chart labels stay at a fixed pixel size; the plot stretches.** Every chart drew into a fixed 640-wide `viewBox` scaled to its container, so a 10px label rendered at about 28px in an 1,800px panel and the end-of-line labels ran off the right edge ("Event re"). `ChartCanvas` (a small client component inside `Chart`) now measures the container with a `ResizeObserver` and lays the chart out at that width, so one SVG unit is one CSS pixel: axis, tick, series, marker, target and bar-end labels render at 10px (mono, the standard's axis size) at every width. The height is fixed in px from the server render, so the correction after hydration never moves anything below the chart. Gutters are sized to their labels, so long series names fit (and truncate with an ellipsis only when the gutter would take more than a third of the width); x labels thin to first and last when they would not fit side by side; a marker or target label near the right edge sits to the left of its line.

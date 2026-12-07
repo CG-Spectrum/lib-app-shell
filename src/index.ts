@@ -24,6 +24,8 @@ export type { AppNotifications } from "./notifications";
 // ended up with 22 tables and 14 charts. See src/styles/ADHERENCE.md.
 export { Panel, PanelGrid } from "./Panel";
 export type { PanelProps } from "./Panel";
+export { Section } from "./Section";
+export type { SectionProps } from "./Section";
 export { Status, Notice, Delta, deltaTone } from "./Status";
 export type { DeltaGoodWhen } from "./Status";
 export { Callout } from "./Callout";
@@ -76,7 +78,7 @@ export {
   isIsoDate,
 } from "./filters-logic";
 export type { FilterOption, ActiveDimension, DateRange, RangePreset } from "./filters-logic";
-export { Chart, ChartTable, ChartLegend, ChartMultiples } from "./Chart";
+export { Chart, ChartTable, ChartLegend, ChartMultiples, ChartNotes } from "./Chart";
 export type { ChartProps, ChartView, ChartMultiplesProps } from "./Chart";
 export { ChartPanel } from "./ChartPanel";
 export type { ChartPanelProps } from "./ChartPanel";
@@ -104,8 +106,16 @@ export {
   xScale,
   band,
   niceCeiling,
+  niceStep,
+  hasValue,
+  seriesValues,
+  valueRuns,
+  foldSeries,
+  foldRank,
+  OTHER_KEY,
+  intervalDomain,
 } from "./chart-logic";
-export type { Series, Point, ChartKind, ChartTarget, ChartMarker, StackSegment } from "./chart-logic";
+export type { Series, Point, ChartKind, ChartTarget, ChartMarker, StackSegment, ChartFold } from "./chart-logic";
 export { Calendar, CalendarMonth } from "./Calendar";
 export type { CalendarProps, CalendarMonthProps, CalendarMonthEvent } from "./Calendar";
 export {

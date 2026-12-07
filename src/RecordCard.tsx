@@ -27,8 +27,13 @@ import { DEFAULT_K, gradeFilter, isSuspectK } from "./portrait-grade";
 //             appears (W.04). A work image with no credit is flagged on the
 //             card, the same way an unmeasured portrait is.
 //   document  a document thumbnail: A4 aspect, contain, no grade.
+//   person    (v3.16) a photo of a student or another person who is not a
+//             mentor: SQUARE crop, cover, NO grade (the mono grade is for
+//             mentor headshots only, MP.07) and no credit. Alt text is
+//             required, because nothing on the card says who is pictured or
+//             what the photo shows; the card flags it when it is missing.
 
-export type RecordImageKind = "portrait" | "work" | "document";
+export type RecordImageKind = "portrait" | "work" | "document" | "person";
 
 export interface RecordCardProps {
   /** Portrait, work or document image. Only a portrait is graded. */
@@ -41,7 +46,11 @@ export interface RecordCardProps {
    * record, never typed into a screen (MP.08).
    */
   credit?: string;
-  /** Alt text. Defaults to "" for a portrait (the name is beside it) and "Art by <credit>" for work. */
+  /**
+   * Alt text. Defaults to "" for a portrait (the name is beside it) and "Art
+   * by <credit>" for work. ⛔ REQUIRED for `imageKind="person"`: the card
+   * flags "Alt text missing" without it.
+   */
   imageAlt?: string;
   /** Per-record exposure. Omit when unmeasured — the card will flag it. */
   ev?: number;
@@ -93,7 +102,8 @@ export function RecordCard({
       className={`flex min-w-0 flex-col border border-border bg-surface ${closed ? "opacity-55 " : ""}${className}`}
       data-closed={closed || undefined}
     >
-      {image && imageKind !== "portrait" && (
+      {image && imageKind === "person" && <PersonImage image={image} alt={imageAlt} objectPosition={objectPosition} />}
+      {image && (imageKind === "work" || imageKind === "document") && (
         <UngradedImage image={image} kind={imageKind} credit={credit} alt={imageAlt} />
       )}
       {image && imageKind === "portrait" && (
@@ -158,6 +168,32 @@ export function RecordCard({
 }
 
 /**
+ * A person who is not a mentor: a student, a staff member, a speaker. Square,
+ * cropped to fill, in its own colour: no grade (MP.07), no tint, no scrim.
+ */
+function PersonImage({ image, alt, objectPosition }: { image: string; alt?: string; objectPosition?: string }) {
+  const missingAlt = !alt?.trim();
+  return (
+    <figure className="m-0 min-w-0">
+      <div className="aspect-square w-full max-w-full overflow-hidden bg-surface-3" data-image-kind="person">
+        {/* eslint-disable-next-line @next/next/no-img-element -- the package
+            cannot depend on an app's image loader config. */}
+        <img src={image} alt={alt?.trim() ?? ""} className="h-full w-full object-cover" style={{ objectPosition }} />
+      </div>
+      {missingAlt && (
+        // Below the image, never over it: nothing grazes or overlaps a photo.
+        <figcaption
+          className="px-[var(--density-panel-pad)] pt-2"
+          title="A person's photo needs alt text: who is pictured, and what the photo shows. Pass imageAlt."
+        >
+          <Status tone="warning">Alt text missing</Status>
+        </figcaption>
+      )}
+    </figure>
+  );
+}
+
+/**
  * Student work, a creative or a document: whole and in full colour. No grade,
  * no tint, no scrim, no crop-to-fill, no hover overlay (W.01, C.04). Contained
  * on the recessed well, so an unknown aspect never crops.
@@ -211,19 +247,27 @@ function UngradedImage({
 // Cards in a hairline grid. Same no-gap rule as PanelGrid: the shared 1px
 // border is the separator, and fixed slot order is what makes a row of these
 // readable as a comparison rather than a collage.
+//
+// v3.16: `columns={6}` for a dense grid of small cards (people, thumbnails),
+// and `columns="auto"`, which fits as many 220px-minimum columns as the width
+// allows and stretches them to fill, for a grid whose container width the
+// page does not know.
 export function RecordGrid({
   columns = 4,
   children,
   className = "",
 }: {
-  columns?: 2 | 3 | 4;
+  columns?: 2 | 3 | 4 | 6 | "auto";
   children?: ReactNode;
   className?: string;
 }) {
+  // Written out rather than interpolated: Tailwind scans source text.
   const cols = {
     2: "grid-cols-1 sm:grid-cols-2",
     3: "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3",
     4: "grid-cols-1 sm:grid-cols-2 lg:grid-cols-4",
+    6: "grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6",
+    auto: "[grid-template-columns:repeat(auto-fill,minmax(220px,1fr))]",
   }[columns];
   return <div className={`grid ${cols} [&>*]:-mb-px [&>*]:-mr-px ${className}`}>{children}</div>;
 }
