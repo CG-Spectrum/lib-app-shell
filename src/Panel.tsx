@@ -42,6 +42,16 @@ export interface PanelProps {
   children?: ReactNode;
   /** Drop the body padding — for a panel whose whole body is a ledger. */
   flush?: boolean;
+  /**
+   * A panel the reader can fold (v3.14): the head becomes a native disclosure
+   * reading "Show" / "Hide", with `count` after the title when given. Server
+   * renderable, no client state. `true` starts closed.
+   *
+   * ⚠️ The head is the disclosure's summary, which must not hold other
+   * controls, so `actions` and the "How it's counted" link move to the top of
+   * the body on a collapsible panel.
+   */
+  collapsible?: boolean | { defaultOpen?: boolean; count?: number };
   className?: string;
   id?: string;
 }
@@ -53,9 +63,59 @@ export function Panel({
   actions,
   children,
   flush = false,
+  collapsible,
   className = "",
   id,
 }: PanelProps) {
+  if (collapsible) {
+    const opts = collapsible === true ? {} : collapsible;
+    return (
+      <section id={id} className={`min-w-0 bg-surface ${className}`}>
+        <details open={opts.defaultOpen || undefined} className="group">
+          <summary className="flex cursor-pointer list-none flex-wrap items-baseline justify-between gap-2 border-b border-border-strong px-[var(--density-panel-pad)] py-4 [&::-webkit-details-marker]:hidden">
+            <span className="flex min-w-0 flex-wrap items-baseline gap-3">
+              {title && (
+                <h3 className="m-0 min-w-0 font-[family-name:var(--brand-display)] text-[22px] leading-none tracking-[-0.02em] text-text">
+                  {title}
+                </h3>
+              )}
+              {opts.count !== undefined && (
+                <span className="font-mono text-[length:var(--density-data)] font-medium tabular-nums text-text-3">
+                  {opts.count}
+                </span>
+              )}
+            </span>
+            <span className="flex min-w-0 flex-wrap items-baseline gap-3">
+              {freshness && (
+                <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-text-3">{freshness}</span>
+              )}
+              <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-text-2 group-hover:text-accent">
+                <span className="group-open:hidden">Show</span>
+                <span className="hidden group-open:inline">Hide</span>
+              </span>
+            </span>
+          </summary>
+          {(howCounted || actions) && (
+            <div className="flex flex-wrap items-baseline justify-between gap-3 px-[var(--density-panel-pad)] pt-4">
+              {howCounted ? (
+                <a
+                  href={howCounted}
+                  className="font-mono text-[10px] uppercase tracking-[0.14em] text-text-3 underline underline-offset-2 hover:text-accent"
+                >
+                  How it&apos;s counted
+                </a>
+              ) : (
+                <span />
+              )}
+              {actions}
+            </div>
+          )}
+          <div className={flush ? "min-w-0" : "min-w-0 p-[var(--density-panel-pad)]"}>{children}</div>
+        </details>
+      </section>
+    );
+  }
+
   const hasHead = Boolean(title || freshness || howCounted || actions);
 
   return (

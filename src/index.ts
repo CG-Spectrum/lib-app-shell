@@ -38,6 +38,7 @@ export type { KpiProps, KpiState } from "./Kpi";
 export {
   Ledger,
   LedgerBar,
+  LedgerThumb,
   EXPAND_COLUMN_WIDTH,
   detailPanelId,
   expandLabel,

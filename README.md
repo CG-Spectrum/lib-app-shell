@@ -145,3 +145,15 @@ before any of these changes).
 - `Delta goodWhen`: `"up"` (default, unchanged), `"down"` (a rise is bad:
   cost per lead, negative sentiment), `"neutral"` (sign kept, hue dropped).
   `deltaTone(value, goodWhen)` exported.
+
+**Ledger, Panel**
+
+- `LedgerRow.child`: a child row sharing the parent's columns; the first cell
+  indents one step (40px in all) and every figure stays in its column. The
+  caller orders rows and keeps children with their parent through a sort.
+- `LedgerThumb`: a thumbnail cell sized to the row rung, contained and
+  ungraded, with optional `credit` rendered `Art · Name`.
+- `Panel collapsible` (`true` or `{ defaultOpen, count }`): the head becomes a
+  native Show / Hide disclosure with the count after the title. Actions and
+  "How it's counted" move to the top of the body, since a disclosure summary
+  must not hold other controls.
