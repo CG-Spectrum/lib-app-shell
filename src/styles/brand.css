@@ -369,8 +369,12 @@
      padding and the content centres. The header and the tab bar do NOT read
      it: they run the full width of the window, as in the approved mockups.
 
-     1680 since v3.15, from the approved 2027 app mockups (`.page { max-width:
-     1680px; margin: 0 auto }`, border-box, 24px sides). With the display
+     1920 again since v3.18.1 (owner direction, 7 Dec 2026): v3.15 took it to
+     1680 from the 2027 app mockups (`.page { max-width: 1680px }`), and the
+     apps that bumped (marketing, leadership) then read visibly narrower than
+     every app still on 1920. One width across the estate beats the mockup
+     value. The notes below are from the 1680 era and still describe why there
+     is a cap at all. With the display
      scale (scale.ts) a 1920 screen lays out at about 1,670 CSS px, under the
      cap, so the cap first shows on 1440p-class and wider screens. Those cap
      because a 27" or 32"
@@ -388,7 +392,7 @@
      five times to line its full-bleed bands up with the container, so changing
      the cap here would have pushed its content out from under its own
      backgrounds. Those now resolve the token. */
-  --content-max: 1680px;
+  --content-max: 1920px;
 }
 
 /* Font stacks. --font-display / --font-body are the next/font variables set on
