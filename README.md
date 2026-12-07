@@ -65,6 +65,97 @@ is the whole surface — no app repo holds a brand value of its own.
 
 ## Changelog
 
+### 3.18.0 (minor)
+
+The parts the Leadership app's approved 2027 mockup (Board and Targets) needs. Every addition is opt-in: an existing call renders the markup it did in 3.17.0, asserted by `src/backcompat.test.tsx` with no snapshot updated. Tests in `src/v318.test.tsx` and `src/adherence.test.ts`.
+
+**Form fields** (new, `src/Field.tsx`, server-safe: no hooks, no context)
+
+```tsx
+<Field id="f-metric" label="Metric" hint="Sets the unit for the value." required>
+  <Select mono options={metrics.map((m) => ({ value: m }))} />
+</Field>
+<Field id="f-value" label="Target value" error={errors.value} required>
+  <Input mono inputMode="decimal" unit="% of leads" />
+</Field>
+<Field id="f-eff" label="Effective from" required>
+  <Input mono type="date" />
+</Field>
+<Field id="f-note" label="Note">
+  <Textarea placeholder="Why this number, and when it should be reviewed." />
+</Field>
+```
+
+- **`Field`** `{ id: string; label: ReactNode; hint?: ReactNode; error?: ReactNode; required?: boolean; children: ReactElement; className? }`. Clones its one control with `id`, `required`, `aria-invalid` (on an error) and `aria-describedby` (error, then hint, then anything the control already had). Label: mono caps 10px text-3, `<label for>`. Required is the word "required" after the label, never an asterisk. The error prints under the control behind the error glyph (✕) in `--color-bad`, and the control's border turns `--color-bad`: never hue alone. The caller gives the `id` (`useId` is not available in a server component).
+- **`Input`** (all `<input>` props) plus `unit?: ReactNode` (a joined box after the value, mono 11 text-3, its id `<id>-unit` added to `aria-describedby`) and `mono?: boolean` (Plex Mono for keys, codes, numbers, dates).
+- **`Select`** (all `<select>` props) plus `options?: { value; label?; disabled? }[]` or `<option>` children, and `mono`. Native, so the keyboard and the platform picker work with no script; the platform arrow is replaced by a `▾` text glyph.
+- **`Textarea`** (all `<textarea>` props, 3 rows by default) plus `mono`. Wraps, 72px minimum, resizes vertically.
+- The control box is the button box (30px, 26 compact), 1px `--color-border`, no fill, square; hover `--color-border-strong`; focus a 2px `--color-accent-mark` outline at 3px offset, no glow. In `components.css` as `.field-control.field-control`: the doubled class beats base.css's unlayered `main input[type="text"]` without touching the focus ring other apps still use.
+- Helpers `fieldIds(id)`, `joinIds(...ids)`.
+- **Adherence: `rebuilt-form-control`** (advisory) reports a raw `<input>`, `<select>` or `<textarea>` in an app. Checkbox, radio, file, range, colour, hidden and button inputs have no part yet and are not reported.
+
+**`LedgerBar`: target tick and dashed comparator**
+
+```tsx
+<LedgerBar value={3.1} max={6} target={4} comparator={3.9} label="3.1% against a 4.0% target; 3.9% including Drawing Foundations" />
+<LedgerBar size="hero" value={3.6} max={6.6} target={4.5} comparator={4.4} label="…" />
+```
+
+- `target?: number`: a 2px paper tick at the target, 4px proud of the track. `comparator?: number`: a dashed `--color-series-2` outline from zero to the value (a line style, not a second fill). Both on the bar's own `max` scale.
+- `label?: string`: the bar becomes `role="img"` with that name. Without it the bar stays aria-hidden, as before, and the row's cells must carry the figures. Give one whenever the bar shows a target or comparator the cells do not.
+- `size?: "row" | "hero"`: hero is an 8px block, for the hero figure on a callout. Exported `barPercent(value, max)`, type `LedgerBarProps`.
+
+**`Ledger`: group heading rows and uncontrolled detail rows**
+
+```tsx
+<Ledger
+  columns={columns}
+  rows={[{ key: "t1", heading: { title: "enrolment", meta: "students · 4 rows" }, … }, …]}
+  detail={{ render: (r) => r.note ?? null, label: () => "Show the full note" }}
+/>
+```
+
+- **`LedgerRow.heading?: { title: ReactNode; meta?: ReactNode }`** draws a full-width `<th scope="rowgroup">` row above that row: the key in mono at the data size in full ink, the unit and count in mono caps text-3, on a strong hairline. Put the unit there when groups differ in unit. A heading, not a record: no cells, toggle, hover or sort. The caller orders rows, as for `child`.
+- **`detail?: { render: (row) => ReactNode; label?: (row) => string; defaultOpen?: ReadonlySet<string> }`**: a `+` / `−` toggle in the toggle column opens a full-width detail row in place. Uncontrolled and server-renderable: each row that opens is its own `<tbody>` holding its state in a small client island (`src/Disclosure.tsx`), so a server page can use it, which `expand` (controlled, needs an `onToggle` function) cannot. `aria-expanded` / `aria-controls` on a real button, sr-only label "Show details for <row name>" by default, `render` returning null draws no toggle. Closed detail rows are hidden by CSS on screen and print expanded. `expand` wins when both are set. `Ledger.tsx` itself still has no hook, context or `"use client"` (asserted by `ledger.test.ts`).
+
+**`Chart`: hatched band, single-point interval bar, dashed tail, line legend**
+
+```tsx
+<Chart
+  kind="line"
+  title="Lead to enrolment conversion"
+  series={[
+    { key: "h", label: "Headline", accent: true, tailFrom: 4, tailLabel: "still maturing", points },
+    { key: "df", label: "Incl. DF", previous: true, points: withDf },
+  ]}
+  band={[
+    { label: "Projected range", low: [null, null, null, null, 3.6, 3.4, 3.1, 2.8, null], high: [/* … */] },
+    { label: "2.6 to 4.8%", low: [/* null… */ 2.6], high: [/* null… */ 4.8] },
+  ]}
+  target={{ value: 4.5, label: "Target 4.5%" }}
+  legend="lines"
+/>
+```
+
+- **`band?: ChartBand | ChartBand[]`**, `ChartBand = { label: string; low: (number | null)[]; high: (number | null)[] }`, line kind only. Consecutive categories with both ends draw one area filled with a 45° hatch pattern in `--color-series-3`, its edges dashed in text-3; a category on its own draws as a **single-point interval bar** (12px, hatched, dashed outline), unjoined. Each band is labelled beside its last run. Hatched, never tinted: the standard allows no wash outside a selected row, and texture reads without colour. Two ranges that must not join are two bands. Band values enter the domain. Refused with a reason on other kinds and when a low is above its high.
+- **`Series.tailFrom?: number`** and **`tailLabel?: string`** (default "provisional"), line kind only: segments into points from that index are dashed (`3 2`), those points take hollow square markers and the points before take filled ones. The table writes the tail's word beside each tailed period. Refused with a reason on other kinds.
+- **`legend?: "lines"`**: a legend whose swatches draw the mark: a solid line per series, a dashed one for a previous period, a second dashed entry "<label>, <tailLabel>" for a tail, the hatch for each band, the dashed paper target. Direct labels still draw. Also exported as `ChartLineLegend`.
+- `ChartTable` takes `bands?: ChartBand[]` (one column each, "low to high"), and `ChartPanel` passes its `band` through, so the table view carries the range. New exports: `ChartLineLegend`, `chartHatchId`, `bandList`, `bandRuns`, `bandValues`, `inTail`, `TAIL_LABEL`, type `ChartBand`. The hatch pattern's id derives from the chart's `title`.
+
+**`Panel reveal`: a body behind a pressed head toggle**
+
+```tsx
+<Panel title="Archived targets" id="archived" freshness="14 rows · superseded" reveal={{ label: "Show archived", openLabel: "Hide archived" }} flush>
+  <Ledger … />
+</Panel>
+```
+
+- `reveal?: { label: string; openLabel?: string; defaultOpen?: boolean }`. A secondary `Button`-register toggle at the right of the head (after freshness and actions); open, it takes the pressed register and the open word, so the state is in the word as well as the look. Collapsed by default, `aria-expanded` and `aria-controls` (`<id>-body` with a panel id; generated otherwise). Prints expanded and drops the toggle. Same client-island pattern as "How it's counted"; the panel stays a server component and works beside `howCounted`. Ignored on a `collapsible` panel (that folds the whole panel behind its head). Exported `revealRegionId`, type `PanelReveal`.
+
+**`Kpi bare`: a figure inside a panel**
+
+- `Kpi bare?: boolean` drops the tile padding, so figures sit on the panel's own padding (the mockups' `.fig`) with no card in a card. Kpi never had a surface; inside a Panel the doubled padding was the problem. `KpiRow bare?: boolean`: no tile surfaces, a 16px auto-fit grid (160px minimum), every child cloned `bare`; combines with `as="dl"`.
+
 ### 3.17.0 (minor)
 
 **"How it's counted" is a collapsed disclosure in the panel head. The content form is now the default pattern estate-wide; the anchor form is deprecated.**

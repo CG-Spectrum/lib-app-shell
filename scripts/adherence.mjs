@@ -577,6 +577,25 @@ const RULES = [
     msg: "Rebuilt table. Hard rule 2: never rebuild a panel, KPI tile, table, filter bar, status, notice, tabs or segmented control in an app — import Ledger from @cgsi/app-shell. A hand-rolled table misses every package change: the mono data treatment, the density rungs, the sort affordance, the sticky first column and the empty and loading states. If Ledger cannot do the job, extend Ledger.",
   },
   {
+    id: "rebuilt-form-control",
+    tier: "advisory",
+    packageExempt: true,
+    /* ── A form control styled by hand ────────────────────────────────────
+       Until v3.18 the package had no form parts, so every write screen
+       hand-styled its inputs: Leadership's Targets form alone had seven, each
+       with its own label, border and focus. v3.18 ships Field, Input (with a
+       unit suffix), Select and Textarea: the label wired with for/id, the
+       hint and the error joined by aria-describedby, aria-invalid on an
+       error, the control box, the 2px focus outline and an error that is
+       never hue alone.
+       ⚖️ ADVISORY. A checkbox, radio, file, range, colour, hidden or button
+       input has no part yet and is not reported; nor is an input with no
+       visible box (a search field inside SearchBar or Filters is already a
+       part). Anything else genuinely outside the parts takes the pragma. */
+    re: /<input\b(?![^>]*\btype=["'{]*(?:checkbox|radio|file|range|color|hidden|submit|button|reset)\b)|<(?:select|textarea)\b/g,
+    msg: "A form control built by hand. Use the parts from @cgsi/app-shell (v3.18): <Field id label hint error required> around an <Input> (unit=\"% of leads\" for a suffix, mono for keys and dates), <Select options> or <Textarea>. They wire the label, the hint and the error for screen readers, take the control box and the focus outline, and never show an error by colour alone.",
+  },
+  {
     id: "ledger-off-panel",
     tier: "error",
     packageExempt: true,

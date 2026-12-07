@@ -1366,3 +1366,30 @@ describe("method-at-page-foot (v3.17)", () => {
     expect(out).not.toContain("method-at-page-foot");
   });
 });
+
+describe("rebuilt-form-control (v3.18)", () => {
+  const run = (body: string, ...flags: string[]) => check({ "page.tsx": body }, ...flags);
+
+  test("a hand-styled input, select or textarea is reported, advisory only", () => {
+    for (const el of [`<input className="border" />`, `<input type="date" />`, `<select id="m">`, `<textarea rows={3} />`]) {
+      const { out, exit } = run(`const a = ${el};`, "--advisory");
+      expect(out).toContain("ADVISORY  rebuilt-form-control");
+      expect(exit).toBe(0);
+    }
+  });
+
+  test("never an error: silent without --advisory", () => {
+    expect(run(`const a = <input />;`).out).not.toContain("rebuilt-form-control");
+  });
+
+  test("checkbox, radio, hidden, file and button inputs have no part yet and are not reported", () => {
+    for (const t of ["checkbox", "radio", "hidden", "file", "submit", "range", "color"]) {
+      expect(run(`const a = <input type="${t}" name="x" />;`, "--advisory").out).not.toContain("rebuilt-form-control");
+    }
+  });
+
+  test("the parts themselves are not reported", () => {
+    const { out } = run(`const a = <Field id="f" label="L"><Input unit="%" /></Field>;\nconst b = <Select options={[]} />;\nconst c = <Textarea />;`, "--advisory");
+    expect(out).not.toContain("rebuilt-form-control");
+  });
+});

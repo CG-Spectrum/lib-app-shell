@@ -1,6 +1,7 @@
 /** @jsxRuntime automatic */
 import type { ReactNode } from "react";
 import { HowCountedRegion, HowCountedScope, HowCountedToggle } from "./HowCounted";
+import { DisclosureScope, RevealRegion, RevealToggle } from "./Disclosure";
 import { howCountedRegionId, resolveHowCounted, type HowCountedProp, type ResolvedHowCounted } from "./how-counted-logic";
 
 // The container every data surface sits in. Surface tone, square corners, no
@@ -78,8 +79,35 @@ export interface PanelProps {
    */
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
+  /**
+   * A body the reader shows on demand (v3.18): "Show archived". A secondary
+   * button at the right of the head, after the freshness and the actions,
+   * opens and closes the body; open, it takes the pressed register and
+   * `openLabel` ("Hide archived"), so the state is in the word as well as the
+   * look. Collapsed by default; `aria-expanded` and `aria-controls` on the
+   * button; the body is `<id>-body` when the panel has an id. Prints expanded.
+   *
+   * ⚖️ NOT `collapsible`. That folds the WHOLE panel behind its head (a native
+   * disclosure whose summary is the head, so it cannot hold controls). This
+   * keeps an ordinary head with its actions and "How it's counted", and hides
+   * only the body. Ignored on a collapsible panel.
+   *
+   * Server-renderable: the panel stays a server component; only the toggle
+   * and the body's wrapper are a small client island (src/Disclosure.tsx).
+   */
+  reveal?: PanelReveal;
   className?: string;
   id?: string;
+}
+
+/** `Panel reveal` (v3.18): the head toggle that shows and hides the body. */
+export interface PanelReveal {
+  /** The toggle's word while closed: "Show archived". */
+  label: string;
+  /** The word while open: "Hide archived". Default: `label`. */
+  openLabel?: string;
+  /** Start open. */
+  defaultOpen?: boolean;
 }
 
 export function Panel({
@@ -92,6 +120,7 @@ export function Panel({
   collapsible,
   open,
   onOpenChange,
+  reveal,
   className = "",
   id,
 }: PanelProps) {
@@ -166,7 +195,7 @@ export function Panel({
     );
   }
 
-  const hasHead = Boolean(title || freshness || how || actions);
+  const hasHead = Boolean(title || freshness || how || actions || reveal);
 
   const inner = (
     <>
@@ -195,11 +224,18 @@ export function Panel({
               </span>
             )}
             {actions}
+            {reveal && <RevealToggle label={reveal.label} openLabel={reveal.openLabel} />}
           </div>
         </div>
       )}
       {how?.kind === "content" && <HowCountedRegion className={REGION}>{how.content}</HowCountedRegion>}
-      <div className={flush ? "min-w-0" : "min-w-0 p-[var(--density-panel-pad)]"}>{children}</div>
+      {reveal ? (
+        <RevealRegion>
+          <div className={flush ? "min-w-0" : "min-w-0 p-[var(--density-panel-pad)]"}>{children}</div>
+        </RevealRegion>
+      ) : (
+        <div className={flush ? "min-w-0" : "min-w-0 p-[var(--density-panel-pad)]"}>{children}</div>
+      )}
     </>
   );
 
@@ -208,8 +244,21 @@ export function Panel({
       id={id}
       className={`min-w-0 bg-surface ${className}`}
     >
-      {withHowCounted(how, id, inner)}
+      {withHowCounted(how, id, reveal ? withReveal(reveal, id, inner) : inner)}
     </section>
+  );
+}
+
+/** The body region's id for a panel id: `archived` → `archived-body`. */
+export function revealRegionId(panelId: string | undefined): string | undefined {
+  return panelId ? `${panelId}-body` : undefined;
+}
+
+function withReveal(reveal: PanelReveal, panelId: string | undefined, children: ReactNode) {
+  return (
+    <DisclosureScope regionId={revealRegionId(panelId)} defaultOpen={Boolean(reveal.defaultOpen)}>
+      {children}
+    </DisclosureScope>
   );
 }
 

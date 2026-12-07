@@ -1,7 +1,11 @@
 /** @jsxRuntime automatic */
 import type { ReactNode } from "react";
 import {
+  TAIL_LABEL,
+  bandList,
+  bandValues,
   chartConfigError,
+  inTail,
   foldRank,
   foldSeries,
   hasValue,
@@ -14,6 +18,7 @@ import {
   targetValues,
   yDomain,
   yTicks,
+  type ChartBand,
   type ChartFold,
   type ChartKind,
   type ChartMarker,
@@ -21,7 +26,7 @@ import {
   type Point,
   type Series,
 } from "./chart-logic";
-import { INTERVAL_ROW_PX, NO_DATA, intervalRowCount, type ChartModel } from "./chart-draw";
+import { HatchPattern, INTERVAL_ROW_PX, NO_DATA, intervalRowCount, type ChartModel } from "./chart-draw";
 import { ChartCanvas } from "./ChartCanvas";
 import { Notice } from "./Status";
 
@@ -101,7 +106,37 @@ export interface ChartProps {
    * size (theme trends, regions) never breaks the budget. See foldSeries.
    */
   fold?: ChartFold;
+  /**
+   * Hatched interval bands behind the line (v3.18), `kind="line"` only: a
+   * projected range, a run-rate range. One band or several; a category with a
+   * gap either side draws as a single hatched interval bar. See ChartBand.
+   */
+  band?: ChartBand | ChartBand[];
+  /**
+   * `"lines"` (v3.18): a legend under the chart whose swatches DRAW each
+   * mark's style: a solid or dashed line per series (and the dashed tail as
+   * its own entry), the hatch for each band, the dashed paper target. For a
+   * line chart whose marks differ by line style, so the key is the style and
+   * the word, never a colour chip. The direct labels still draw.
+   */
+  legend?: "lines";
   className?: string;
+}
+
+/**
+ * The hatch pattern's id for a chart (v3.18): derived from the title, so the
+ * server and client renders agree. Two charts on one page with the same
+ * title share it, which is harmless: the pattern is the same.
+ */
+export function chartHatchId(title: string): string {
+  const slug = title
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 40);
+  let h = 0;
+  for (let i = 0; i < title.length; i++) h = (h * 31 + title.charCodeAt(i)) | 0;
+  return `chart-hatch-${slug || "chart"}-${(h >>> 0).toString(36)}`;
 }
 
 /** The series a chart draws: folded when the caller asked for it. */
@@ -123,7 +158,8 @@ export function chartModel({
   ceiling,
   title,
   format = (v) => String(v),
-}: Omit<ChartProps, "unit" | "className" | "fold">): ChartModel {
+  band,
+}: Omit<ChartProps, "unit" | "className" | "fold" | "legend">): ChartModel {
   // Gaps (null) never reach the domain: a missing month is not a zero.
   const points = seriesValues(series);
   if (kind === "interval") {
@@ -161,7 +197,10 @@ export function chartModel({
   const stacked = kind === "stacked" || kind === "stack100";
   const share = kind === "stack100";
   const domainValues = stacked ? stackTotals(series) : points;
-  const withTarget: [number, number] = share ? [0, 100] : yDomain([...domainValues, ...targetValues(target)]);
+  const bands = kind === "line" ? bandList(band) : [];
+  const withTarget: [number, number] = share
+    ? [0, 100]
+    : yDomain([...domainValues, ...targetValues(target), ...bandValues(bands)]);
   const domain: [number, number] = [0, Math.max(withTarget[1], ceiling ?? 0)];
   const tickLabel = share ? (t: number) => `${Math.round(t)}%` : format;
   return {
@@ -173,6 +212,8 @@ export function chartModel({
     target,
     markers,
     title,
+    // Only when a band is drawn, so a chart without one keeps its model.
+    ...(bands.length ? { bands, hatchId: chartHatchId(title) } : null),
   };
 }
 
@@ -187,10 +228,12 @@ export function Chart({
   title,
   format = (v) => String(v),
   fold,
+  band,
+  legend: legendStyle,
   className = "",
 }: ChartProps) {
   const series = drawnSeries(declared, fold);
-  const budgetError = seriesBudgetError(series) ?? chartConfigError(kind, series, { markers, target });
+  const budgetError = seriesBudgetError(series) ?? chartConfigError(kind, series, { markers, target, band });
   if (budgetError) {
     // The numbers are still true when the shape is not drawable, so the panel
     // gets a reason it can act on rather than a blank box.
@@ -211,7 +254,7 @@ export function Chart({
     );
   }
 
-  const model = chartModel({ kind, series, height, target, markers, ceiling, title, format });
+  const model = chartModel({ kind, series, height, target, markers, ceiling, title, format, band });
 
   // A legend for the kinds whose marks have no line end to carry a label:
   // stacks, and grouped horizontal bars.
@@ -226,6 +269,15 @@ export function Chart({
       <ChartCanvas model={model} />
 
       {legend && <ChartLegend series={series} />}
+
+      {legendStyle === "lines" && kind === "line" && (
+        <ChartLineLegend
+          series={series}
+          bands={bandList(band)}
+          target={target}
+          hatchId={chartHatchId(title)}
+        />
+      )}
 
       {notes.length > 0 && <ChartNotes markers={notes} />}
 
@@ -252,6 +304,79 @@ export function ChartLegend({ series }: { series: Series[] }): ReactNode {
           {s.label}
         </li>
       ))}
+    </ul>
+  );
+}
+
+/** Swatch box of the line legend, in px. */
+const SWATCH_W = 22;
+const SWATCH_H = 10;
+
+function LineSwatch({ colour, dash, width = 2 }: { colour: string; dash?: string; width?: number }) {
+  return (
+    <svg aria-hidden width={SWATCH_W} height={SWATCH_H} className="shrink-0" data-swatch="line" data-dash={dash ?? "solid"}>
+      <line x1={0} y1={SWATCH_H / 2} x2={SWATCH_W} y2={SWATCH_H / 2} stroke={colour} strokeWidth={width} strokeDasharray={dash} />
+    </svg>
+  );
+}
+
+/**
+ * A legend whose swatches draw each mark's style (v3.18): a solid line for a
+ * series, a dashed one for a previous period, a second dashed entry for a
+ * series' tail, the hatch for each band and the dashed paper target. Mono
+ * caps, as ChartLegend. The style is the second signal and the word the
+ * first; the hue is never needed to tell two entries apart.
+ */
+export function ChartLineLegend({
+  series,
+  bands = [],
+  target,
+  hatchId,
+}: {
+  series: Series[];
+  bands?: ChartBand[];
+  target?: ChartTarget;
+  /** Base for the swatches' pattern ids. Each hatched swatch defines its own. */
+  hatchId: string;
+}): ReactNode {
+  return (
+    <ul
+      className="m-0 mt-3 flex list-none flex-wrap gap-4 p-0 font-mono text-[10px] uppercase tracking-[0.14em] text-text-3"
+      data-chart-legend="lines"
+    >
+      {series.map((s, i) => {
+        const colour = seriesColour(series, i);
+        const hasTail = typeof s.tailFrom === "number" && Number.isFinite(s.tailFrom);
+        return [
+          <li key={s.key} className="inline-flex items-center gap-2">
+            <LineSwatch colour={colour} dash={s.previous ? "4 3" : undefined} width={s.previous ? 1.5 : 2} />
+            {s.label}
+          </li>,
+          hasTail && !s.previous ? (
+            <li key={`${s.key}-tail`} className="inline-flex items-center gap-2">
+              <LineSwatch colour={colour} dash="3 2" />
+              {`${s.label}, ${s.tailLabel ?? TAIL_LABEL}`}
+            </li>
+          ) : null,
+        ];
+      })}
+      {bands.map((b, i) => (
+        <li key={`band-${i}-${b.label}`} className="inline-flex items-center gap-2">
+          <svg aria-hidden width={SWATCH_W} height={SWATCH_H} className="shrink-0" data-swatch="hatch">
+            <defs>
+              <HatchPattern id={`${hatchId}-legend-${i}`} />
+            </defs>
+            <rect x={0.5} y={0.5} width={SWATCH_W - 1} height={SWATCH_H - 1} fill={`url(#${hatchId}-legend-${i})`} stroke="var(--color-text-3)" strokeWidth={1} strokeDasharray="2 3" />
+          </svg>
+          {b.label}
+        </li>
+      ))}
+      {target && (
+        <li className="inline-flex items-center gap-2">
+          <LineSwatch colour="var(--color-text)" dash="4 3" width={1} />
+          {target.label ?? "Target"}
+        </li>
+      )}
     </ul>
   );
 }
@@ -359,6 +484,9 @@ export function ChartMultiples({
 function provisionalWord(series: Series[], j: number): string | null {
   if (series.some((s) => s.points[j]?.partial)) return "Partial";
   if (series.some((s) => s.points[j]?.projected)) return "Projected";
+  // v3.18: a point in a series' dashed tail, named in the series' own word.
+  const tailed = series.find((s) => inTail(s, j));
+  if (tailed) return tailed.tailLabel ?? TAIL_LABEL;
   return null;
 }
 
@@ -370,12 +498,15 @@ export function ChartTable({
   title,
   format = (v) => String(v),
   kind,
+  bands = [],
 }: {
   series: Series[];
   title: string;
   format?: (value: number) => string;
   /** The chart's kind. An interval chart's table lists rows with their ranges (v3.16). */
   kind?: ChartKind;
+  /** The chart's bands (v3.18): one column each, the range written "low to high". */
+  bands?: ChartBand[];
 }) {
   if (kind === "interval") return <IntervalTable series={series} title={title} format={format} />;
   const labels = series[0]?.points.map((p) => p.label) ?? [];
@@ -399,6 +530,15 @@ export function ChartTable({
               {s.label}
             </th>
           ))}
+          {bands.map((b, i) => (
+            <th
+              key={`band-${i}`}
+              scope="col"
+              className="border-b border-border-strong px-4 py-3 text-right font-mono text-[10px] uppercase tracking-[0.14em] text-text-3"
+            >
+              {b.label}
+            </th>
+          ))}
         </tr>
       </thead>
       <tbody>
@@ -420,6 +560,14 @@ export function ChartTable({
                 className="whitespace-nowrap px-4 text-right text-[length:var(--density-body)] text-text-2"
               >
                 {cellText(s.points[j], format)}
+              </td>
+            ))}
+            {bands.map((b, i) => (
+              <td
+                key={`band-${i}`}
+                className="whitespace-nowrap px-4 text-right text-[length:var(--density-body)] text-text-2"
+              >
+                {hasValue(b.low[j]) && hasValue(b.high[j]) ? `${format(b.low[j] as number)} to ${format(b.high[j] as number)}` : "—"}
               </td>
             ))}
           </tr>
