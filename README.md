@@ -62,3 +62,38 @@ Rules that keep it a system rather than fifteen near-copies:
 Edit `src/styles/brand.css`, swap the TTFs in `src/fonts/` if the typefaces
 change, bump the version, tag it, then bump the pin in each consuming app. That
 is the whole surface — no app repo holds a brand value of its own.
+
+## Changelog
+
+### Unreleased (proposed 3.14.0, minor)
+
+The parts the 2027 app-layer standard v0.2 requires that the package did not
+yet ship. Every addition is opt-in: an existing call renders the same markup
+it did in 3.13.2, asserted by `src/backcompat.test.tsx` (snapshots recorded
+before any of these changes).
+
+**Chart**
+
+- Full v0.2 series budget: three greys (`--color-series-1..3`), the accent,
+  and at most one further hue. `Series.comparator` draws in `--color-info` and
+  is refused without an accent series (info is what the accent is compared
+  against). `Series.tone: "good"` draws in sage for a goodness measure. Two
+  chromatic series at most, five series in all; over budget the chart renders
+  the reason, never a generated colour.
+- New kinds: `hbar` (categories down the side, figure at the bar end),
+  `stacked` and `stack100` (part of a whole, axis in percent), each with a
+  legend when there is more than one series.
+- `Point.accent` accents one mark inside a grey series (the worst drop-off);
+  it spends the panel's one accent.
+- `Point.partial` draws a hollow dashed mark for a period still in progress;
+  `Point.projected` draws a dashed tail. `ChartTable` names both in a word.
+- `markers`: vertical reference lines (`{ at: "Mar" | 2.5, label: "Today",
+  dashed? }`), thin `--color-text-3` rules, labelled.
+- `target` takes a curve, `{ values: (number | null)[], label? }`, as well as
+  a single value. Always a dashed paper line.
+- `ceiling` sets the top of the value axis; `ChartMultiples` uses it to draw
+  small multiples on one shared ceiling (`view="table"` gives the tables).
+- New logic exports: `CHART_SERIES_CEILING`, `chartConfigError`,
+  `chromaticSeriesCount`, `accentPointCount`, `pointColour`, `stackTotals`,
+  `stackSegments`, `targetValues`, `markerIndex`, `sharedCeiling`,
+  `xValueScale`.

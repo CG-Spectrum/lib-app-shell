@@ -801,8 +801,11 @@ anything that must change then goes back into the skill first.
 Three things are measurements, not preferences, and a readability complaint
 about them is answered by re-measuring rather than by loosening the rule:
 
-- **Two grey chart series.** 3 greys separate at ΔE 9.7 against a floor of 15.
-  A third is unreadable for everyone, not a matter of taste.
+- **Three grey chart series.** Re-measured 22 Oct 2026 on the 2027 surfaces:
+  3 greys separate at ΔE 20.4 dark / 20.7 light against a floor of 15, 4 fail
+  at 12.8 / 13.8. Plus the accent and one further hue (the info comparator or
+  a sage goodness series): five series is the ceiling. A fourth grey is
+  unreadable for everyone, not a matter of taste.
 - **Body at 13px minimum.** Stack Sans Text 400 stops being reliably legible
   below it on `#131919`.
 - **The status hue set.** Chosen by protan/deutan/tritan simulation, every

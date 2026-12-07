@@ -58,17 +58,28 @@ export {
   shouldCollapse,
 } from "./filters-logic";
 export type { FilterOption, ActiveDimension } from "./filters-logic";
-export { Chart, ChartTable } from "./Chart";
-export type { ChartProps, ChartView } from "./Chart";
+export { Chart, ChartTable, ChartLegend, ChartMultiples } from "./Chart";
+export type { ChartProps, ChartView, ChartMultiplesProps } from "./Chart";
 export { ChartPanel } from "./ChartPanel";
 export type { ChartPanelProps } from "./ChartPanel";
 export {
   CHART_SERIES_BUDGET,
+  CHART_SERIES_CEILING,
   SERIES_GREY,
   seriesBudgetError,
+  chartConfigError,
   seriesColour,
+  pointColour,
   greySeriesCount,
   accentSeriesCount,
+  chromaticSeriesCount,
+  accentPointCount,
+  stackTotals,
+  stackSegments,
+  targetValues,
+  markerIndex,
+  sharedCeiling,
+  xValueScale,
   yDomain,
   yTicks,
   yScale,
@@ -76,7 +87,7 @@ export {
   band,
   niceCeiling,
 } from "./chart-logic";
-export type { Series, Point } from "./chart-logic";
+export type { Series, Point, ChartKind, ChartTarget, ChartMarker, StackSegment } from "./chart-logic";
 export { Calendar } from "./Calendar";
 export type { CalendarProps } from "./Calendar";
 export {
