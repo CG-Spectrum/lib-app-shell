@@ -132,3 +132,16 @@ before any of these changes).
   in `--color-text-3` on a 48ch measure. `<Callout>statement</Callout>`
   renders a pulled statement. No tone prop: a callout takes no hue and is not
   a notice. One per screenful, never two in a row.
+
+**Status, Notice, Delta**
+
+- `Status uncertain`: a trailing `?` after the word ("Below target?") for a
+  reading whose interval crosses a band edge, with "(uncertain)" for screen
+  readers. Same glyph, word and hue as the settled state: no new hue, no new
+  word.
+- `Notice items` + `max` (default 2): one notice holding a list of flags; the
+  first `max` run inline after the body, the rest sit behind a native
+  "+ n more" disclosure (no client state). `children` is now optional.
+- `Delta goodWhen`: `"up"` (default, unchanged), `"down"` (a rise is bad:
+  cost per lead, negative sentiment), `"neutral"` (sign kept, hue dropped).
+  `deltaTone(value, goodWhen)` exported.

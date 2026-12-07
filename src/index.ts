@@ -24,7 +24,8 @@ export type { AppNotifications } from "./notifications";
 // ended up with 22 tables and 14 charts. See src/styles/ADHERENCE.md.
 export { Panel, PanelGrid } from "./Panel";
 export type { PanelProps } from "./Panel";
-export { Status, Notice, Delta } from "./Status";
+export { Status, Notice, Delta, deltaTone } from "./Status";
+export type { DeltaGoodWhen } from "./Status";
 export { Callout } from "./Callout";
 export type { CalloutProps } from "./Callout";
 export { Button } from "./Button";
