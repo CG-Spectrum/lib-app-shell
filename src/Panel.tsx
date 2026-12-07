@@ -1,5 +1,7 @@
 /** @jsxRuntime automatic */
 import type { ReactNode } from "react";
+import { HowCountedRegion, HowCountedScope, HowCountedToggle } from "./HowCounted";
+import { howCountedRegionId, resolveHowCounted, type HowCountedProp, type ResolvedHowCounted } from "./how-counted-logic";
 
 // The container every data surface sits in. Surface tone, square corners, no
 // shadow, and — since v3.0.0 — no outer border: it is separated by AIR on a
@@ -23,9 +25,12 @@ import type { ReactNode } from "react";
 // inside the panel is how a dashboard ends up with eight timestamps saying the
 // same thing, and it makes the one that IS stale impossible to spot.
 //
-// ⚖️ METHODOLOGY GOES BEHIND A LINK. Not paragraphs in the panel body. The
-// `howCounted` prop renders "How it's counted" in the head; the body is for
-// the numbers.
+// ⚖️ METHODOLOGY GOES BEHIND THE HEAD'S DISCLOSURE. Not paragraphs in the
+// panel body, and (from v3.17) not a wall of method panels at the foot of the
+// page either. `howCounted={{ content }}` puts a collapsed "How it's counted"
+// toggle in the head that opens this panel's method under the head; the body
+// is for the numbers. The string form, an href to a foot-of-page panel, still
+// renders exactly as before and is deprecated.
 
 export interface PanelProps {
   /** Panel title. Stack Sans Notch 22, sentence case, no full stop. */
@@ -35,8 +40,18 @@ export interface PanelProps {
    * Name the source. "Updated 11:30" alone cannot be checked by anybody.
    */
   freshness?: ReactNode;
-  /** Href for the "How it's counted" link. Methodology never sits in the body. */
-  howCounted?: string;
+  /**
+   * "How it's counted", in the head. Methodology never sits in the body.
+   *
+   * `{ content, label?, defaultOpen? }` (v3.17, the default pattern): a
+   * collapsed toggle in the head that opens the method in a region directly
+   * under the head. With an `id` on the panel the region is `<id>-how`, and a
+   * URL hash of `#<id>-how` starts it open. Prints expanded.
+   *
+   * A string is an href for a link to a method panel elsewhere on the page.
+   * @deprecated string form since 3.17.0: pass `{ content }` instead.
+   */
+  howCounted?: HowCountedProp;
   /** Right-hand controls in the head: a segmented control, a filter reset. */
   actions?: ReactNode;
   children?: ReactNode;
@@ -80,6 +95,7 @@ export function Panel({
   className = "",
   id,
 }: PanelProps) {
+  const how = resolveHowCounted(howCounted);
   if (collapsible || open !== undefined) {
     const opts = collapsible === true || !collapsible ? {} : collapsible;
     const controlled = open !== undefined;
@@ -120,34 +136,40 @@ export function Panel({
               </span>
             </span>
           </summary>
-          {(howCounted || actions) && (
-            <div className="flex flex-wrap items-baseline justify-between gap-3 px-[var(--density-panel-pad)] pt-4">
-              {howCounted ? (
-                <a
-                  href={howCounted}
-                  className="font-mono text-[10px] uppercase tracking-[0.14em] text-text-3 underline underline-offset-2 hover:text-accent"
-                >
-                  How it&apos;s counted
-                </a>
-              ) : (
-                <span />
+          {withHowCounted(
+            how,
+            id,
+            <>
+              {(how || actions) && (
+                <div className="flex flex-wrap items-baseline justify-between gap-3 px-[var(--density-panel-pad)] pt-4">
+                  {how?.kind === "link" ? (
+                    <a
+                      href={how.href}
+                      className="font-mono text-[10px] uppercase tracking-[0.14em] text-text-3 underline underline-offset-2 hover:text-accent"
+                    >
+                      How it&apos;s counted
+                    </a>
+                  ) : how?.kind === "content" ? (
+                    <HowCountedToggle label={how.label} />
+                  ) : (
+                    <span />
+                  )}
+                  {actions}
+                </div>
               )}
-              {actions}
-            </div>
+              {how?.kind === "content" && <HowCountedRegion className={REGION}>{how.content}</HowCountedRegion>}
+              <div className={flush ? "min-w-0" : "min-w-0 p-[var(--density-panel-pad)]"}>{children}</div>
+            </>,
           )}
-          <div className={flush ? "min-w-0" : "min-w-0 p-[var(--density-panel-pad)]"}>{children}</div>
         </details>
       </section>
     );
   }
 
-  const hasHead = Boolean(title || freshness || howCounted || actions);
+  const hasHead = Boolean(title || freshness || how || actions);
 
-  return (
-    <section
-      id={id}
-      className={`min-w-0 bg-surface ${className}`}
-    >
+  const inner = (
+    <>
       {hasHead && (
         <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-border-strong px-[var(--density-panel-pad)] py-4">
           <div className="flex min-w-0 flex-wrap items-baseline gap-3">
@@ -156,14 +178,15 @@ export function Panel({
                 {title}
               </h3>
             )}
-            {howCounted && (
+            {how?.kind === "link" && (
               <a
-                href={howCounted}
+                href={how.href}
                 className="font-mono text-[10px] uppercase tracking-[0.14em] text-text-3 underline underline-offset-2 hover:text-accent"
               >
                 How it&apos;s counted
               </a>
             )}
+            {how?.kind === "content" && <HowCountedToggle label={how.label} />}
           </div>
           <div className="flex min-w-0 flex-wrap items-baseline gap-3">
             {freshness && (
@@ -175,8 +198,32 @@ export function Panel({
           </div>
         </div>
       )}
+      {how?.kind === "content" && <HowCountedRegion className={REGION}>{how.content}</HowCountedRegion>}
       <div className={flush ? "min-w-0" : "min-w-0 p-[var(--density-panel-pad)]"}>{children}</div>
+    </>
+  );
+
+  return (
+    <section
+      id={id}
+      className={`min-w-0 bg-surface ${className}`}
+    >
+      {withHowCounted(how, id, inner)}
     </section>
+  );
+}
+
+// The region sits under the head, above the body, on the panel's own padding,
+// with a hairline between the method and the numbers.
+const REGION = "border-b border-border px-[var(--density-panel-pad)] py-4";
+
+/** Wrap a panel's head and body in the disclosure's scope, for the content form only. */
+export function withHowCounted(how: ResolvedHowCounted | null, panelId: string | undefined, children: ReactNode) {
+  if (how?.kind !== "content") return children;
+  return (
+    <HowCountedScope regionId={howCountedRegionId(panelId)} defaultOpen={how.defaultOpen}>
+      {children}
+    </HowCountedScope>
   );
 }
 

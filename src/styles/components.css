@@ -265,3 +265,49 @@
   font-size: 13px;
   color: var(--color-text-3);
 }
+
+/* ── How it's counted (v3.17) ────────────────────────────────────────────
+   The methodology region under a panel head, opened by the head's toggle
+   (src/HowCounted.tsx). Prose in the body face at 13px, --color-text-2, on a
+   72ch measure: paragraphs and lists, never mono.
+
+   ⚖️ CLOSED IS HIDDEN ON SCREEN ONLY. Paper cannot click a toggle, so a
+   printed board shows every panel's method in full, and the state glyph,
+   which would read "closed" beside an open region, is dropped. */
+.how-counted-region {
+  max-width: 72ch;
+  font-family: var(--brand-body);
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--color-text-2);
+}
+.how-counted-region[data-state="closed"] {
+  display: none;
+}
+.how-counted-region p,
+.how-counted-region ul,
+.how-counted-region ol {
+  margin: 0;
+}
+.how-counted-region > * + *,
+.how-counted-region li + li {
+  margin-top: 8px;
+}
+.how-counted-region ul,
+.how-counted-region ol {
+  padding-left: 16px;
+}
+.how-counted-region ul {
+  list-style: square;
+}
+.how-counted-region ol {
+  list-style: decimal;
+}
+@media print {
+  .how-counted-region[data-state="closed"] {
+    display: block;
+  }
+  .how-counted-glyph {
+    display: none;
+  }
+}
