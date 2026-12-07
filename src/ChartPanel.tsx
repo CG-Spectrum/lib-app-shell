@@ -6,6 +6,7 @@ import { Segmented } from "./Filters";
 import type { ReactNode } from "react";
 import type { HowCountedProp } from "./how-counted-logic";
 import { Chart, ChartTable, drawnSeries, type ChartProps, type ChartView } from "./Chart";
+import { bandList } from "./chart-logic";
 
 // A chart, its table, and the control that switches them, in one panel.
 //
@@ -88,6 +89,7 @@ export function ChartPanel({
             title={chart.title}
             format={chart.format}
             kind={chart.kind === "interval" ? chart.kind : undefined}
+            bands={chart.kind === "line" && chart.band ? bandList(chart.band) : undefined}
           />
         ))
       )}

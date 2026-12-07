@@ -22,8 +22,10 @@ export type { AppNotifications } from "./notifications";
 // Apps COMPOSE these; apps never restyle them. If one cannot do the job,
 // extend it here rather than rebuilding it locally — that is how the estate
 // ended up with 22 tables and 14 charts. See src/styles/ADHERENCE.md.
-export { Panel, PanelGrid } from "./Panel";
-export type { PanelProps } from "./Panel";
+export { Panel, PanelGrid, revealRegionId } from "./Panel";
+export type { PanelProps, PanelReveal } from "./Panel";
+export { Field, Input, Select, Textarea, fieldIds, joinIds } from "./Field";
+export type { FieldProps, InputProps, SelectProps, SelectOption, TextareaProps } from "./Field";
 export { Section } from "./Section";
 export type { SectionProps } from "./Section";
 export { HOW_COUNTED_LABEL, howCountedRegionId, opensFromHash, resolveHowCounted } from "./how-counted-logic";
@@ -44,6 +46,7 @@ export {
   LedgerBar,
   LedgerThumb,
   EXPAND_COLUMN_WIDTH,
+  barPercent,
   detailPanelId,
   expandLabel,
   headerGroups,
@@ -52,7 +55,16 @@ export {
   isRowHeader,
   isWrapColumn,
 } from "./Ledger";
-export type { LedgerProps, LedgerColumn, LedgerRow, LedgerExpand, SortDirection } from "./Ledger";
+export type {
+  LedgerProps,
+  LedgerColumn,
+  LedgerRow,
+  LedgerExpand,
+  LedgerDetail,
+  LedgerGroupHeading,
+  LedgerBarProps,
+  SortDirection,
+} from "./Ledger";
 export { Filters, Segmented, RangePicker } from "./Filters";
 export type {
   FiltersProps,
@@ -80,7 +92,7 @@ export {
   isIsoDate,
 } from "./filters-logic";
 export type { FilterOption, ActiveDimension, DateRange, RangePreset } from "./filters-logic";
-export { Chart, ChartTable, ChartLegend, ChartMultiples, ChartNotes } from "./Chart";
+export { Chart, ChartTable, ChartLegend, ChartLineLegend, ChartMultiples, ChartNotes, chartHatchId } from "./Chart";
 export type { ChartProps, ChartView, ChartMultiplesProps } from "./Chart";
 export { ChartPanel } from "./ChartPanel";
 export type { ChartPanelProps } from "./ChartPanel";
@@ -116,8 +128,13 @@ export {
   foldRank,
   OTHER_KEY,
   intervalDomain,
+  TAIL_LABEL,
+  inTail,
+  bandList,
+  bandRuns,
+  bandValues,
 } from "./chart-logic";
-export type { Series, Point, ChartKind, ChartTarget, ChartMarker, StackSegment, ChartFold } from "./chart-logic";
+export type { Series, Point, ChartKind, ChartTarget, ChartMarker, StackSegment, ChartFold, ChartBand } from "./chart-logic";
 export { Calendar, CalendarMonth } from "./Calendar";
 export type { CalendarProps, CalendarMonthProps, CalendarMonthEvent } from "./Calendar";
 export {

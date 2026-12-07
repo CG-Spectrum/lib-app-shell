@@ -2,7 +2,9 @@
 import type { ReactNode } from "react";
 import {
   band,
+  bandRuns,
   hasValue,
+  inTail,
   markerIndex,
   pointColour,
   seriesColour,
@@ -10,6 +12,7 @@ import {
   xScale,
   xValueScale,
   yScale,
+  type ChartBand,
   type ChartKind,
   type ChartMarker,
   type ChartTarget,
@@ -47,8 +50,25 @@ const PAD = { top: 16, right: 56, bottom: 28, left: 44 };
 const PROVISIONAL_DASH = "3 2";
 /** Dash for a target, paper. */
 const TARGET_DASH = "4 3";
-/** Dash for a soft reference line. */
+/** Dash for a soft reference line, and a band's edges. */
 const MARKER_DASH = "2 3";
+/** Hatch: one line every HATCH_GAP px at 45°, in the weakest grey (v3.18). */
+export const HATCH_GAP = 6;
+/** Width of a single-category interval bar (v3.18). */
+export const BAND_BAR_PX = 12;
+
+/**
+ * The hatch pattern a band fills with (v3.18). Diagonal lines, not a tint:
+ * texture reads without colour. User-space units, so the spacing is the same
+ * pixel distance at every chart width.
+ */
+export function HatchPattern({ id }: { id: string }) {
+  return (
+    <pattern id={id} width={HATCH_GAP} height={HATCH_GAP} patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <line x1={0} y1={0} x2={0} y2={HATCH_GAP} stroke="var(--color-series-3)" strokeWidth={1} />
+    </pattern>
+  );
+}
 
 export interface Tick {
   value: number;
@@ -64,6 +84,10 @@ export interface CartesianModel {
   target?: ChartTarget;
   markers?: ChartMarker[];
   title: string;
+  /** Hatched interval bands behind a line (v3.18). */
+  bands?: ChartBand[];
+  /** The hatch pattern's id, unique per chart on the page (v3.18). */
+  hatchId?: string;
 }
 
 export interface HBarModel {
@@ -189,6 +213,7 @@ export function drawCartesian(model: CartesianModel, width: number) {
   const rightTexts = [
     ...(kind === "line" || stacked ? series.map((s) => s.label) : []),
     ...(target ? [target.label ?? "Target"] : []),
+    ...(model.bands ?? []).map((b) => b.label),
   ];
   const right = Math.min(Math.max(PAD.right, Math.max(0, ...rightTexts.map(textPx)) + 10), Math.floor(width * 0.35));
   const plotW = Math.max(40, width - left - right);
@@ -253,6 +278,11 @@ export function drawCartesian(model: CartesianModel, width: number) {
           </g>
         );
       })}
+
+      {/* Hatched bands (v3.18), behind the target and the lines. */}
+      {model.bands && model.bands.length > 0 && model.hatchId && (
+        <Bands bands={model.bands} hatchId={model.hatchId} x={catX} y={y} width={width} />
+      )}
 
       {/* Target: dashed, in paper, labelled at the end. */}
       {target && !("values" in target) && (
@@ -364,12 +394,20 @@ export function drawCartesian(model: CartesianModel, width: number) {
             const lastIndex = s.points.map((p) => hasValue(p.value)).lastIndexOf(true);
             const last = lastIndex >= 0 ? s.points[lastIndex] : undefined;
             const gappy = s.points.some((p) => !hasValue(p.value));
-            const flagged = gappy || s.points.some((p) => provisional(p) || p.accent);
+            const tail = typeof s.tailFrom === "number" && Number.isFinite(s.tailFrom);
+            const flagged = gappy || tail || s.points.some((p) => provisional(p) || p.accent);
             const px = (j: number) => left + xScale(j, s.points.length, plotW);
             return (
               <g key={s.key}>
                 {flagged ? (
-                  <LineSegments points={s.points} colour={colour} previous={s.previous} x={px} y={y} />
+                  <LineSegments
+                    points={s.points}
+                    colour={colour}
+                    previous={s.previous}
+                    tailFrom={tail ? s.tailFrom : undefined}
+                    x={px}
+                    y={y}
+                  />
                 ) : (
                   <path
                     d={s.points.map((p, j) => `${j === 0 ? "M" : "L"}${px(j)},${y(p.value ?? 0)}`).join(" ")}
@@ -670,21 +708,25 @@ function LineSegments({
   points,
   colour,
   previous,
+  tailFrom,
   x,
   y,
 }: {
   points: Point[];
   colour: string;
   previous?: boolean;
+  /** v3.18: segments into points from this index are dashed, their markers hollow. */
+  tailFrom?: number;
   x: (j: number) => number;
   y: (v: number) => number;
 }) {
+  const tailed = (j: number) => tailFrom !== undefined && inTail({ tailFrom }, j);
   const runs: { dashed: boolean; from: number; to: number }[] = [];
   for (let j = 1; j < points.length; j++) {
     // 🔴 A GAP LIFTS THE PEN. No segment into or out of a null: the line
     // breaks rather than diving to zero or bridging the missing period.
     if (!hasValue(points[j - 1]?.value) || !hasValue(points[j]?.value)) continue;
-    const dashed = Boolean(previous) || provisional(points[j]);
+    const dashed = Boolean(previous) || provisional(points[j]) || tailed(j);
     const last = runs[runs.length - 1];
     if (last && last.dashed === dashed && last.to === j - 1) last.to = j;
     else runs.push({ dashed, from: j - 1, to: j });
@@ -704,10 +746,31 @@ function LineSegments({
           strokeWidth={2}
           strokeDasharray={r.dashed ? (previous ? TARGET_DASH : PROVISIONAL_DASH) : undefined}
           data-provisional={r.dashed && !previous ? "" : undefined}
+          data-tail={tailFrom !== undefined && r.dashed && tailed(r.to) ? "" : undefined}
         />
       ))}
+      {/* v3.18 tail markers: filled before the tail, hollow in it, so the
+          settled and the provisional readings differ in FILL and in the
+          line's dash, never in colour. Partial and accented points keep the
+          markers drawn below. */}
+      {tailFrom !== undefined &&
+        points.map((p, j) =>
+          hasValue(p.value) && !p.partial && !p.accent ? (
+            <rect
+              key={`tail-${j}`}
+              x={x(j) - m / 2}
+              y={y(p.value) - m / 2}
+              width={m}
+              height={m}
+              fill={tailed(j) ? "var(--color-surface)" : colour}
+              stroke={colour}
+              strokeWidth={1.5}
+              data-tail-marker={tailed(j) ? "hollow" : "filled"}
+            />
+          ) : null,
+        )}
       {points.map((p, j) =>
-        hasValue(p.value) && isolated(points, j) && !p.partial && !p.accent ? (
+        hasValue(p.value) && tailFrom === undefined && isolated(points, j) && !p.partial && !p.accent ? (
           // A point with a gap on both sides has no segment to draw, so it
           // takes a small square, or the reading would vanish.
           <rect key={`iso-${j}`} x={x(j) - 2} y={y(p.value) - 2} width={4} height={4} fill={colour} data-isolated="" />
@@ -779,6 +842,87 @@ function TargetCurve({
           {label}
         </Label>
       )}
+    </g>
+  );
+}
+
+/**
+ * Hatched bands (v3.18). A run of two or more categories is an area between
+ * the low and high lines, filled with the hatch, its edges dashed in text-3.
+ * A run of one is an interval bar BAND_BAR_PX wide at its category, hatched
+ * with a dashed outline. Each band is labelled once, beside its last run.
+ */
+function Bands({
+  bands,
+  hatchId,
+  x,
+  y,
+  width,
+}: {
+  bands: ChartBand[];
+  hatchId: string;
+  x: (j: number) => number;
+  y: (v: number) => number;
+  width: number;
+}) {
+  return (
+    <g data-bands="">
+      <defs>
+        <HatchPattern id={hatchId} />
+      </defs>
+      {bands.map((b, bi) => {
+        const runs = bandRuns(b);
+        if (runs.length === 0) return null;
+        const last = runs[runs.length - 1];
+        const lastJ = last[1];
+        const single = last[0] === last[1];
+        const hi = y(b.high[lastJ] as number);
+        const lo = y(b.low[lastJ] as number);
+        const lx = x(lastJ) + (single ? BAND_BAR_PX / 2 + 6 : 6);
+        return (
+          <g key={`band-${bi}-${b.label}`} data-band={b.label}>
+            {runs.map(([from, to]) => {
+              if (from === to) {
+                const top = y(b.high[from] as number);
+                const h = Math.max(1, y(b.low[from] as number) - top);
+                const bx = x(from) - BAND_BAR_PX / 2;
+                return (
+                  <g key={`bar-${from}`} data-band-bar="">
+                    <rect x={bx} y={top} width={BAND_BAR_PX} height={h} fill={`url(#${hatchId})`} />
+                    <rect
+                      x={bx}
+                      y={top}
+                      width={BAND_BAR_PX}
+                      height={h}
+                      fill="none"
+                      stroke="var(--color-text-3)"
+                      strokeWidth={1}
+                      strokeDasharray={MARKER_DASH}
+                    />
+                  </g>
+                );
+              }
+              const idx = Array.from({ length: to - from + 1 }, (_, k) => from + k);
+              const upper = idx.map((j, k) => `${k === 0 ? "M" : "L"}${x(j)},${y(b.high[j] as number)}`).join(" ");
+              const lower = idx.map((j, k) => `${k === 0 ? "M" : "L"}${x(j)},${y(b.low[j] as number)}`).join(" ");
+              const area = `${upper} ${[...idx]
+                .reverse()
+                .map((j) => `L${x(j)},${y(b.low[j] as number)}`)
+                .join(" ")} Z`;
+              return (
+                <g key={`area-${from}`} data-band-area="">
+                  <path d={area} fill={`url(#${hatchId})`} stroke="none" />
+                  <path d={upper} fill="none" stroke="var(--color-text-3)" strokeWidth={1} strokeDasharray={MARKER_DASH} />
+                  <path d={lower} fill="none" stroke="var(--color-text-3)" strokeWidth={1} strokeDasharray={MARKER_DASH} />
+                </g>
+              );
+            })}
+            <Label x={lx} y={single ? (hi + lo) / 2 + 3 : hi - 4} tone="2">
+              {fitText(b.label, Math.max(MONO_CHAR_PX, width - lx - 2))}
+            </Label>
+          </g>
+        );
+      })}
     </g>
   );
 }

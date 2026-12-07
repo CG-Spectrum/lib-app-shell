@@ -123,6 +123,75 @@ export interface Series {
    * reader a bigger number is better, which there is false. At most one.
    */
   tone?: "good";
+  /**
+   * A dashed TAIL from this point index onward (v3.18), line kind only: the
+   * segments into points at or after `tailFrom` are dashed and those points
+   * take hollow square markers, while the points before take filled ones.
+   * For a series whose latest readings are not final: cohorts still
+   * maturing, a forecast run. Line STYLE and marker FILL carry it, never a
+   * second colour, and the table names it in a word (`tailLabel`).
+   */
+  tailFrom?: number;
+  /**
+   * The word for the tail, in the table and the line legend: "still
+   * maturing". Default "provisional".
+   */
+  tailLabel?: string;
+}
+
+/** The tail's word when the series does not name one. */
+export const TAIL_LABEL = "provisional";
+
+/** Is point `j` of this series in its dashed tail (v3.18)? */
+export function inTail(s: Pick<Series, "tailFrom">, j: number): boolean {
+  return typeof s.tailFrom === "number" && Number.isFinite(s.tailFrom) && j >= s.tailFrom;
+}
+
+/**
+ * A hatched interval band behind a line chart (v3.18): a low and a high per
+ * category, `null` where there is none. Consecutive categories with both ends
+ * draw as one hatched area with dashed edges; a category on its own (a gap
+ * either side, or the only one) draws as a hatched interval BAR at that
+ * category, unjoined: the run-rate range for a month to date.
+ *
+ * ⚖️ HATCHED, NEVER TINTED. The standard allows no wash outside a selected
+ * row, and a tinted band is hue alone. Diagonal lines are a texture a
+ * colour-blind reader sees as plainly as anyone. Two bands that must not join
+ * (a projected range, then a separate run-rate range in the next column) are
+ * two bands: `band` takes an array.
+ */
+export interface ChartBand {
+  /** Named at the band's end on the chart, in the line legend and the table. */
+  label: string;
+  low: (number | null)[];
+  high: (number | null)[];
+}
+
+/** `band` as a list: one band, several, or none. */
+export function bandList(band: ChartBand | readonly ChartBand[] | undefined): ChartBand[] {
+  if (!band) return [];
+  return Array.isArray(band) ? [...band] : [band as ChartBand];
+}
+
+/**
+ * Runs of consecutive categories where a band has both ends, as index pairs.
+ * `[[4, 7], [8, 8]]`: an area from 4 to 7, a single interval bar at 8.
+ */
+export function bandRuns(b: ChartBand): [number, number][] {
+  const n = Math.max(b.low.length, b.high.length);
+  const runs: [number, number][] = [];
+  for (let j = 0; j < n; j++) {
+    if (!hasValue(b.low[j]) || !hasValue(b.high[j])) continue;
+    const last = runs[runs.length - 1];
+    if (last && last[1] === j - 1) last[1] = j;
+    else runs.push([j, j]);
+  }
+  return runs;
+}
+
+/** Every value a set of bands reaches, for the domain. */
+export function bandValues(bands: readonly ChartBand[]): number[] {
+  return bands.flatMap((b) => [...b.low, ...b.high].filter(hasValue));
 }
 
 /**
@@ -425,8 +494,18 @@ export type ChartKind = "line" | "bar" | "hbar" | "stacked" | "stack100" | "grou
 export function chartConfigError(
   kind: ChartKind,
   series: readonly Series[],
-  options: { markers?: readonly ChartMarker[]; target?: ChartTarget } = {},
+  options: { markers?: readonly ChartMarker[]; target?: ChartTarget; band?: ChartBand | readonly ChartBand[] } = {},
 ): string | null {
+  // v3.18 parts first: no existing call sets either.
+  const bands = bandList(options.band);
+  if (bands.length && kind !== "line") {
+    return "A hatched band sits behind a line: it needs categories along the x axis and one line through them. Use kind=\"line\", or kind=\"interval\" for estimates with ranges.";
+  }
+  const inverted = bands.find((b) => b.low.some((lo, j) => hasValue(lo) && hasValue(b.high[j]) && lo > (b.high[j] as number)));
+  if (inverted) return `The band "${inverted.label}" has a low above its high. Check the order of low and high.`;
+  if (kind !== "line" && series.some((s) => s.tailFrom !== undefined)) {
+    return "A dashed tail is a line style: tailFrom draws on a line chart only. For bars, mark the points partial or projected.";
+  }
   // v3.16 kinds first: neither can be reached by an existing call.
   if (kind === "grouped" && series.some((s) => s.previous)) {
     return "A previous-period series cannot sit in grouped bars: a dashed bar reads as a partial period. Make last year its own grey series, or the info comparator.";

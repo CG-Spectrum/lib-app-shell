@@ -44,9 +44,17 @@ export interface KpiProps {
    * about, it simply stops being a term.
    */
   inList?: boolean;
+  /**
+   * A figure INSIDE a panel (v3.18), the mockups' `.fig`: no padding of its
+   * own, so a panel can hold a row of figures on its own padding without a
+   * card in a card. Kpi never had a surface (KpiRow paints the tiles); what
+   * doubled up inside a Panel was the tile's padding on top of the panel's.
+   * Set by `KpiRow bare` for a whole row.
+   */
+  bare?: boolean;
 }
 
-export function Kpi({ label, value, context, actual, target, state, className = "", inList = false }: KpiProps) {
+export function Kpi({ label, value, context, actual, target, state, className = "", inList = false, bare = false }: KpiProps) {
   const resolved: KpiState = state ?? (target === undefined ? { kind: "no-target" } : { kind: "on-target" });
   const missing = resolved.kind === "missing-target";
   const showBar = !missing && actual !== undefined && target !== undefined && target > 0;
@@ -57,7 +65,7 @@ export function Kpi({ label, value, context, actual, target, state, className = 
   const Value = inList ? "dd" : "div";
 
   return (
-    <div className={`min-w-0 p-[var(--density-panel-pad)] ${className}`}>
+    <div className={bare ? `min-w-0 ${className}` : `min-w-0 p-[var(--density-panel-pad)] ${className}`}>
       <div className="flex items-baseline gap-2">
         <Label className="font-mono text-[10px] uppercase tracking-[0.14em] text-text-3">{label}</Label>
         {resolved.kind === "not-validated" && (
@@ -125,6 +133,7 @@ export function KpiRow({
   children,
   className = "",
   as = "div",
+  bare = false,
 }: {
   children?: ReactNode;
   className?: string;
@@ -142,6 +151,13 @@ export function KpiRow({
    * ⛔ Nothing about the look changes. This is semantics, not style.
    */
   as?: "div" | "dl";
+  /**
+   * Figures inside a panel (v3.18): no tile surfaces and no padding of their
+   * own, 16px apart on an auto-fit grid (160px minimum), so the row sits on
+   * the panel's surface and padding. Every child Kpi is cloned with `bare`.
+   * ⛔ For a row INSIDE a Panel only; a row on the field keeps its tiles.
+   */
+  bare?: boolean;
 }) {
   const Tag = as;
   // 🔴 CLONED, NOT CONTEXT. Kpi is a SERVER-SAFE component — no hooks, no
@@ -151,11 +167,20 @@ export function KpiRow({
   // cgsi-auth's build. Cloning keeps the one-switch property without putting
   // a hook in a component that does not need one.
   const tiles =
-    as === "dl"
+    as === "dl" || bare
       ? Children.map(children, (child) =>
-          isValidElement<KpiProps>(child) ? cloneElement(child, { inList: true }) : child,
+          isValidElement<KpiProps>(child)
+            ? cloneElement(child, { ...(as === "dl" ? { inList: true } : null), ...(bare ? { bare: true } : null) })
+            : child,
         )
       : children;
+  if (bare) {
+    return (
+      <Tag className={`grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(160px,1fr))] ${className}`} data-kpi-row="bare">
+        {tiles}
+      </Tag>
+    );
+  }
   return (
     <Tag
       className={`grid grid-cols-1 gap-[var(--panel-gap)] sm:grid-cols-2 lg:grid-cols-4 [&>*]:bg-surface ${className}`}

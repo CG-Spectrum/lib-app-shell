@@ -266,6 +266,31 @@
   color: var(--color-text-3);
 }
 
+/* ── Show / hide (v3.18) ─────────────────────────────────────────────────
+   A Panel body behind a pressed head toggle (`Panel reveal`, "Show
+   archived") and a Ledger detail row behind its + / − row toggle
+   (`Ledger detail`). Both are the client islands in src/Disclosure.tsx.
+
+   ⚖️ CLOSED IS HIDDEN ON SCREEN ONLY, as for "How it's counted": paper
+   cannot press a toggle, so a printed page shows every body and every
+   detail row, and drops the toggles and glyphs that would read "closed". */
+.disclosure-region[data-state="closed"],
+tr[data-ledger-detail][data-state="closed"] {
+  display: none;
+}
+@media print {
+  .disclosure-region[data-state="closed"] {
+    display: block;
+  }
+  tr[data-ledger-detail][data-state="closed"] {
+    display: table-row;
+  }
+  [data-reveal-toggle],
+  .disclosure-glyph {
+    display: none;
+  }
+}
+
 /* ── How it's counted (v3.17) ────────────────────────────────────────────
    The methodology region under a panel head, opened by the head's toggle
    (src/HowCounted.tsx). Prose in the body face at 13px, --color-text-2, on a
@@ -310,4 +335,96 @@
   .how-counted-glyph {
     display: none;
   }
+}
+
+/* ── Form fields (v3.18) ─────────────────────────────────────────────────
+   Field, Input, Select and Textarea (src/Field.tsx): the first write screens
+   in the app layer. The control box is the button and segmented-control box
+   (30 high, 26 compact), a 1px border on no fill, square, body face 13px;
+   `mono` sets a key or a code in Plex Mono. Focus is a 2px accent-mark
+   outline at 3px offset, always visible, never a glow.
+
+   ⚖️ TWO CLASSES, ON PURPOSE. base.css styles `main input[type="text"]`
+   and `main select` unlayered at (0,1,2), which beats one class. The doubled
+   class (0,2,0) is how the part's register wins without !important and
+   without touching base.css, whose focus ring the other apps still rely on
+   until the flip.
+
+   ⛔ An invalid field is never hue alone: the border turns --color-bad AND
+   the field prints the error under the control with the error glyph. */
+.field-control.field-control {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  height: 30px;
+  padding: 0 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 0;
+  background: transparent;
+  color: var(--color-text);
+  font-family: var(--brand-body);
+  font-size: 13px;
+  line-height: 1;
+  box-shadow: none;
+  transition: border-color .15s ease;
+}
+html[data-density="compact"] .field-control.field-control {
+  height: 26px;
+}
+.field-control.field-control[data-mono] {
+  font-family: var(--brand-mono);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.field-control.field-control::placeholder {
+  color: var(--color-text-3);
+}
+.field-control.field-control:hover {
+  border-color: var(--color-border-strong);
+}
+.field-control.field-control:focus,
+.field-control.field-control:focus-visible {
+  /* cgsi-adherence-allow: accent-as-paint — a focus indicator, not a brand mark: the 2027 standard's 2px accent outline at 3px offset */
+  outline: 2px solid var(--color-accent-mark);
+  outline-offset: 3px;
+  box-shadow: none;
+}
+.field-control.field-control[aria-invalid="true"] {
+  border-color: var(--color-bad);
+}
+.field-control.field-control:disabled {
+  color: var(--color-text-3);
+  cursor: default;
+}
+select.field-control.field-control {
+  appearance: none;
+  -webkit-appearance: none;
+  background-image: none;
+  padding-right: 32px;
+}
+textarea.field-control.field-control {
+  height: auto;
+  min-height: 72px;
+  padding: 8px 12px;
+  line-height: 1.5;
+  resize: vertical;
+}
+.field-control.field-control[data-unit] {
+  border-right: 0;
+}
+.field-unit {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  height: 30px;
+  padding: 0 12px;
+  border: 1px solid var(--color-border);
+  font-family: var(--brand-mono);
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--color-text-3);
+  white-space: nowrap;
+}
+html[data-density="compact"] .field-unit {
+  height: 26px;
 }

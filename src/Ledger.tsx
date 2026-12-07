@@ -1,5 +1,6 @@
 /** @jsxRuntime automatic */
 import type { ReactNode } from "react";
+import { LedgerDetailGroup, LedgerDetailRow, LedgerDetailToggle } from "./Disclosure";
 
 // The estate's table. Replaces 22 hand-built ones.
 //
@@ -180,6 +181,28 @@ export interface LedgerRow {
    * them together through a sort; the table does not reorder.
    */
   child?: boolean;
+  /**
+   * A group heading row ABOVE this row (v3.18): one full-width row naming the
+   * group the rows below it belong to, with the group's key and its unit:
+   * `enrolment` · "students · 4 rows". Set it on the first row of each group;
+   * the caller orders the rows, as for `child`.
+   *
+   * ⚖️ A HEADING, NOT A RECORD. It has no cells, no toggle, no hover and no
+   * sort: a `<th scope="rowgroup">` spanning the table. ⚖️ THE UNIT GOES HERE
+   * when the groups differ in unit, so a Target column holding 96 students,
+   * A$5.2m and 42% says which is which once per group rather than in every
+   * cell. ⛔ Not for a parent record whose children share its columns: that
+   * is `child`.
+   */
+  heading?: LedgerGroupHeading;
+}
+
+/** `LedgerRow.heading` (v3.18). */
+export interface LedgerGroupHeading {
+  /** The group's key or name, in mono at the data size in full ink: `stage_target`. */
+  title: ReactNode;
+  /** The unit and the count, mono caps 10px text-3: "% of leads · 5 rows". */
+  meta?: ReactNode;
 }
 
 export type SortDirection = "asc" | "desc";
@@ -241,6 +264,38 @@ export interface LedgerExpand<T> {
  * `T` is the row. `K` is the column-key union, inferred from `columns` and
  * defaulting to `string` — see `LedgerColumn`.
  */
+/**
+ * Detail rows, uncontrolled (v3.18): a + / − toggle on each row that opens a
+ * full-width detail row in place: a note too long for its cell, the reason
+ * behind a figure.
+ *
+ * ⚖️ WHY A SECOND FORM BESIDE `expand`. `expand` is controlled, so it needs
+ * an `onToggle` function, which only a client component can pass: a server
+ * page could not use it at all. `detail` keeps its open state in a small
+ * client island per row (src/Disclosure.tsx), so a server page renders a
+ * Ledger with detail rows directly, the way it renders "How it's counted".
+ * Use `expand` when the app must own the state (the URL, "expand all").
+ *
+ * Each row with a detail is its own `<tbody>` (a table may hold many), which
+ * is what lets the island own the row and its detail row together. Closed
+ * detail rows are hidden on screen and print expanded. Ignored when `expand`
+ * is set.
+ */
+export interface LedgerDetail<T> {
+  /**
+   * The detail row's contents. Returning `null` means this row has nothing to
+   * open: no toggle is drawn, as for `expand`.
+   */
+  render: (row: T) => ReactNode;
+  /**
+   * The toggle's sr-only text. Default "Show details for <the row's name>",
+   * as for `expand`. It does not flip when open: aria-expanded carries that.
+   */
+  label?: (row: T) => string;
+  /** Row keys that start open. */
+  defaultOpen?: ReadonlySet<string>;
+}
+
 export interface LedgerProps<T extends LedgerRow, K extends string = string> {
   columns: LedgerColumn<T, K>[];
   rows: T[];
@@ -282,6 +337,8 @@ export interface LedgerProps<T extends LedgerRow, K extends string = string> {
   wide?: boolean;
   /** Row expansion. See LedgerExpand. Controlled only. */
   expand?: LedgerExpand<T>;
+  /** Detail rows behind a + / − toggle, uncontrolled and server-renderable (v3.18). See LedgerDetail. */
+  detail?: LedgerDetail<T>;
   className?: string;
 }
 
@@ -346,11 +403,16 @@ export function Ledger<T extends LedgerRow, K extends string = string>({
   loadingRows = 8,
   empty,
   wide = false,
-  expand,
+  expand: controlled,
+  detail: uncontrolled,
   className = "",
 }: LedgerProps<T, K>) {
   const groups = headerGroups(columns);
   const showEmpty = !loading && rows.length === 0;
+  // `detail` (v3.18) draws the same toggle column as `expand`, so the column
+  // code below reads one flag. `expand` wins when both are set.
+  const detail = controlled ? undefined : uncontrolled;
+  const expand: { render: (row: T) => ReactNode } | undefined = controlled ?? detail;
   // The toggle column is not in `columns`, so every colSpan and every skeleton
   // row has to count it separately. One name for it, used everywhere.
   const allColumns = columns.length + (expand ? 1 : 0);
@@ -390,6 +452,201 @@ export function Ledger<T extends LedgerRow, K extends string = string>({
   // A table with a wrap column top-aligns every body cell, padded so a single
   // line still sits centred in the rung. Without one, nothing here applies.
   const wraps = columns.some(isWrapColumn);
+
+  // Each record's rows, in order: a group heading when it carries one, the
+  // data row, and its detail row when it has one. One tbody holds them all,
+  // as before, unless `detail` gives each opening row a tbody of its own.
+  const bodyRows: { key: string; hasPanel: boolean; rows: ReactNode[] }[] = loading
+    ? []
+    : rows.map((row) => {
+              // `render` decides whether this row has anything to open, so it
+              // is called once and the result is reused by the panel. A row
+              // that returns null gets an empty cell, not a dead button.
+              const panel = expand ? expand.render(row) : null;
+              const hasPanel = panel !== null && panel !== undefined && panel !== false;
+              const open = Boolean(controlled && controlled.expanded.has(row.key));
+              const panelId = detailPanelId(row.key);
+
+              // ⛔ THE DATA ROW IS NOT RESTYLED WHEN IT OPENS. `selected`,
+              // `marked` and `closed` are claims about the RECORD; "open" is a
+              // claim about the reader's screen. Dressing the row would spend
+              // the accent — or the one remaining weight — on the one thing
+              // `aria-expanded` and the glyph already say twice.
+              const dataRow = (
+              <tr
+                key={row.key}
+                aria-selected={row.selected || undefined}
+                data-child={row.child || undefined}
+                style={{ height: "var(--density-row)" }}
+                className={[
+                  "border-b border-border",
+                  row.closed ? "opacity-55" : "",
+                  // 🔴 THE HOVER WASH DREW NOTHING IN LIGHT MODE. It was
+                  // `rgba(233,230,223,0.04)` — #e9e6df is --color-text's DARK
+                  // value, so the wash was the dark theme's ink at 4%, frozen
+                  // as a literal. On light it painted near-white at 4% over
+                  // the #ffffff panel: the estate's table had no row hover at
+                  // all for anyone in light, in every app. Same defect as
+                  // people's globals.css:54, and the reason raw-rgb exists.
+                  //
+                  // The row sits on --color-surface (the sticky first column
+                  // under `wide` repaints it, below), so the hover is the next
+                  // step of the ramp: --color-surface-2, which is a step UP in
+                  // dark and a step DOWN in light and visible in both. A token
+                  // with the meaning, not a mix with the value.
+                  row.selected
+                    ? "bg-[var(--color-accent-tint)] shadow-[inset_3px_0_0_var(--color-accent-mark)]"
+                    : "hover:bg-surface-2",
+                ].join(" ")}
+              >
+                {expand && (
+                  <td
+                    style={{
+                      width: EXPAND_COLUMN_WIDTH,
+                      ...(wide ? { left: stickyLeft(false) } : null),
+                    }}
+                    className={[
+                      "border-b border-border p-0 text-center",
+                      wide ? "sticky z-10 bg-surface" : "",
+                    ].join(" ")}
+                  >
+                    {hasPanel && controlled && (
+                      <button
+                        type="button"
+                        aria-expanded={open}
+                        aria-controls={panelId}
+                        onClick={() => controlled.onToggle(row.key)}
+                        className="inline-flex h-full w-full items-center justify-center text-text-3 hover:text-accent"
+                      >
+                        <span aria-hidden>
+                          {open ? EXPAND_GLYPH.open : EXPAND_GLYPH.closed}
+                        </span>
+                        <span className="sr-only">
+                          {controlled.label ? controlled.label(row) : expandLabel(columns, row)}
+                        </span>
+                      </button>
+                    )}
+                    {hasPanel && detail && (
+                      <LedgerDetailToggle label={detail.label ? detail.label(row) : expandLabel(columns, row)} />
+                    )}
+                  </td>
+                )}
+                {columns.map((c, i) => {
+                  const sticky = wide && i === pinnedIndex;
+                  // A row header is a <th>, not a styled <td>: same classes,
+                  // different element, so the name travels with every figure
+                  // in the row for anyone not reading by eye.
+                  const asHeader = isRowHeader(c);
+                  const Cell = asHeader ? "th" : "td";
+                  const wrapCell = isWrapColumn(c);
+                  const step = asHeader || !c.heat ? 0 : heatStep(c.heat(row));
+                  // A child row indents its first cell by one step past the
+                  // cell's own 16px. Inline, so it beats px-4 without a
+                  // utility-order race.
+                  const indent = Boolean(row.child) && i === 0;
+                  const style = {
+                    ...(sticky ? { left: stickyLeft(true) } : null),
+                    ...(wraps ? WRAP_ROW_PADDING : null),
+                    ...(step ? { backgroundColor: HEAT_FILL[step] } : null),
+                    ...(indent ? { paddingLeft: CHILD_INDENT } : null),
+                  };
+                  return (
+                    <Cell
+                      key={c.key}
+                      scope={asHeader ? "row" : undefined}
+                      title={c.titleOf?.(row)}
+                      data-heat={step || undefined}
+                      style={sticky || wraps || step || indent ? style : undefined}
+                      className={[
+                        wrapCell
+                          ? "whitespace-normal break-words px-4 font-normal"
+                          : "overflow-hidden text-ellipsis whitespace-nowrap px-4 font-normal",
+                        wraps ? "align-top" : "",
+                        isMonoColumn(c)
+                          ? "font-mono text-[length:var(--density-data)] font-medium"
+                          : "text-[length:var(--density-body)]",
+                        c.align === "right" ? "text-right" : "text-left",
+                        // A heated figure sets in full ink: --color-text-2 is
+                        // under 4.5:1 on the darkest step in dark.
+                        row.marked || step ? "text-text" : "text-text-2",
+                        sticky ? "sticky z-10 bg-surface" : "",
+                      ].join(" ")}
+                    >
+                      {(() => {
+                        const value = wrapCell ? <div className="line-clamp-3">{c.cell(row)}</div> : c.cell(row);
+                        const note = c.note?.(row);
+                        if (note === undefined || note === null || note === false || note === "") return value;
+                        return (
+                          <>
+                            {value}
+                            <span
+                              className="block overflow-hidden text-ellipsis whitespace-nowrap font-[family-name:var(--brand-body)] text-[12px] font-normal leading-[1.3] text-text-3"
+                              data-cell-note=""
+                            >
+                              {note}
+                            </span>
+                          </>
+                        );
+                      })()}
+                    </Cell>
+                  );
+                })}
+              </tr>
+              );
+
+              // A group heading (v3.18) is a row of its own ABOVE the row that
+              // carries it: a th spanning the table, never a record.
+              const lead = row.heading ? [groupHeadingRow(row.key, row.heading, allColumns)] : [];
+
+              if (detail) {
+                return {
+                  key: row.key,
+                  hasPanel,
+                  rows: hasPanel
+                    ? [
+                        ...lead,
+                        dataRow,
+                        <LedgerDetailRow key={`${row.key}-detail`} colSpan={allColumns}>
+                          {panel}
+                        </LedgerDetailRow>,
+                      ]
+                    : [...lead, dataRow],
+                };
+              }
+
+              if (!open || !hasPanel) return { key: row.key, hasPanel: false, rows: [...lead, dataRow] };
+
+              // The panel is its own row, immediately after the row it belongs
+              // to, and rendered only when open — never hidden in the DOM,
+              // because a screen reader walking the table would otherwise read
+              // every closed panel in it.
+              //
+              // ⚖️ IT SITS OUTSIDE THE DENSITY RUNG. No --density-row height:
+              // the rung is the promise that DATA rows are one line, and this
+              // is not a data row. It takes the panel padding from the same
+              // density pair instead, which is what every other block of
+              // content in the app layer takes.
+              //
+              // --color-surface-2 as ground and a hairline each side, so it
+              // reads as inset under its row rather than as another record.
+              // ⛔ No zebra below it and no tint that says anything: the fill
+              // IS the information here — "this block belongs to the row above
+              // it" — which is the one thing a fill is allowed to carry.
+              return { key: row.key, hasPanel: false, rows: [
+                ...lead,
+                dataRow,
+                <tr key={`${row.key}-detail`}>
+                  <td
+                    id={panelId}
+                    colSpan={allColumns}
+                    style={{ padding: "var(--density-panel-pad)" }}
+                    className="border-b border-t border-border bg-surface-2 text-left text-[length:var(--density-body)] text-text-2"
+                  >
+                    {panel}
+                  </td>
+                </tr>,
+              ]};
+            });
 
   return (
     <div className={wide ? "min-w-0 overflow-x-auto" : "min-w-0"}>
@@ -479,6 +736,7 @@ export function Ledger<T extends LedgerRow, K extends string = string>({
           </tr>
         </thead>
 
+        {(!detail || loading || showEmpty) && (
         <tbody>
           {loading &&
             Array.from({ length: loadingRows }, (_, r) => (
@@ -514,173 +772,29 @@ export function Ledger<T extends LedgerRow, K extends string = string>({
             </tr>
           )}
 
-          {!loading &&
-            rows.flatMap((row) => {
-              // `render` decides whether this row has anything to open, so it
-              // is called once and the result is reused by the panel. A row
-              // that returns null gets an empty cell, not a dead button.
-              const panel = expand ? expand.render(row) : null;
-              const hasPanel = panel !== null && panel !== undefined && panel !== false;
-              const open = Boolean(expand && expand.expanded.has(row.key));
-              const panelId = detailPanelId(row.key);
-
-              // ⛔ THE DATA ROW IS NOT RESTYLED WHEN IT OPENS. `selected`,
-              // `marked` and `closed` are claims about the RECORD; "open" is a
-              // claim about the reader's screen. Dressing the row would spend
-              // the accent — or the one remaining weight — on the one thing
-              // `aria-expanded` and the glyph already say twice.
-              const dataRow = (
-              <tr
-                key={row.key}
-                aria-selected={row.selected || undefined}
-                data-child={row.child || undefined}
-                style={{ height: "var(--density-row)" }}
-                className={[
-                  "border-b border-border",
-                  row.closed ? "opacity-55" : "",
-                  // 🔴 THE HOVER WASH DREW NOTHING IN LIGHT MODE. It was
-                  // `rgba(233,230,223,0.04)` — #e9e6df is --color-text's DARK
-                  // value, so the wash was the dark theme's ink at 4%, frozen
-                  // as a literal. On light it painted near-white at 4% over
-                  // the #ffffff panel: the estate's table had no row hover at
-                  // all for anyone in light, in every app. Same defect as
-                  // people's globals.css:54, and the reason raw-rgb exists.
-                  //
-                  // The row sits on --color-surface (the sticky first column
-                  // under `wide` repaints it, below), so the hover is the next
-                  // step of the ramp: --color-surface-2, which is a step UP in
-                  // dark and a step DOWN in light and visible in both. A token
-                  // with the meaning, not a mix with the value.
-                  row.selected
-                    ? "bg-[var(--color-accent-tint)] shadow-[inset_3px_0_0_var(--color-accent-mark)]"
-                    : "hover:bg-surface-2",
-                ].join(" ")}
-              >
-                {expand && (
-                  <td
-                    style={{
-                      width: EXPAND_COLUMN_WIDTH,
-                      ...(wide ? { left: stickyLeft(false) } : null),
-                    }}
-                    className={[
-                      "border-b border-border p-0 text-center",
-                      wide ? "sticky z-10 bg-surface" : "",
-                    ].join(" ")}
-                  >
-                    {hasPanel && (
-                      <button
-                        type="button"
-                        aria-expanded={open}
-                        aria-controls={panelId}
-                        onClick={() => expand.onToggle(row.key)}
-                        className="inline-flex h-full w-full items-center justify-center text-text-3 hover:text-accent"
-                      >
-                        <span aria-hidden>
-                          {open ? EXPAND_GLYPH.open : EXPAND_GLYPH.closed}
-                        </span>
-                        <span className="sr-only">
-                          {expand.label ? expand.label(row) : expandLabel(columns, row)}
-                        </span>
-                      </button>
-                    )}
-                  </td>
-                )}
-                {columns.map((c, i) => {
-                  const sticky = wide && i === pinnedIndex;
-                  // A row header is a <th>, not a styled <td>: same classes,
-                  // different element, so the name travels with every figure
-                  // in the row for anyone not reading by eye.
-                  const asHeader = isRowHeader(c);
-                  const Cell = asHeader ? "th" : "td";
-                  const wrapCell = isWrapColumn(c);
-                  const step = asHeader || !c.heat ? 0 : heatStep(c.heat(row));
-                  // A child row indents its first cell by one step past the
-                  // cell's own 16px. Inline, so it beats px-4 without a
-                  // utility-order race.
-                  const indent = Boolean(row.child) && i === 0;
-                  const style = {
-                    ...(sticky ? { left: stickyLeft(true) } : null),
-                    ...(wraps ? WRAP_ROW_PADDING : null),
-                    ...(step ? { backgroundColor: HEAT_FILL[step] } : null),
-                    ...(indent ? { paddingLeft: CHILD_INDENT } : null),
-                  };
-                  return (
-                    <Cell
-                      key={c.key}
-                      scope={asHeader ? "row" : undefined}
-                      title={c.titleOf?.(row)}
-                      data-heat={step || undefined}
-                      style={sticky || wraps || step || indent ? style : undefined}
-                      className={[
-                        wrapCell
-                          ? "whitespace-normal break-words px-4 font-normal"
-                          : "overflow-hidden text-ellipsis whitespace-nowrap px-4 font-normal",
-                        wraps ? "align-top" : "",
-                        isMonoColumn(c)
-                          ? "font-mono text-[length:var(--density-data)] font-medium"
-                          : "text-[length:var(--density-body)]",
-                        c.align === "right" ? "text-right" : "text-left",
-                        // A heated figure sets in full ink: --color-text-2 is
-                        // under 4.5:1 on the darkest step in dark.
-                        row.marked || step ? "text-text" : "text-text-2",
-                        sticky ? "sticky z-10 bg-surface" : "",
-                      ].join(" ")}
-                    >
-                      {(() => {
-                        const value = wrapCell ? <div className="line-clamp-3">{c.cell(row)}</div> : c.cell(row);
-                        const note = c.note?.(row);
-                        if (note === undefined || note === null || note === false || note === "") return value;
-                        return (
-                          <>
-                            {value}
-                            <span
-                              className="block overflow-hidden text-ellipsis whitespace-nowrap font-[family-name:var(--brand-body)] text-[12px] font-normal leading-[1.3] text-text-3"
-                              data-cell-note=""
-                            >
-                              {note}
-                            </span>
-                          </>
-                        );
-                      })()}
-                    </Cell>
-                  );
-                })}
-              </tr>
-              );
-
-              if (!open || !hasPanel) return [dataRow];
-
-              // The panel is its own row, immediately after the row it belongs
-              // to, and rendered only when open — never hidden in the DOM,
-              // because a screen reader walking the table would otherwise read
-              // every closed panel in it.
-              //
-              // ⚖️ IT SITS OUTSIDE THE DENSITY RUNG. No --density-row height:
-              // the rung is the promise that DATA rows are one line, and this
-              // is not a data row. It takes the panel padding from the same
-              // density pair instead, which is what every other block of
-              // content in the app layer takes.
-              //
-              // --color-surface-2 as ground and a hairline each side, so it
-              // reads as inset under its row rather than as another record.
-              // ⛔ No zebra below it and no tint that says anything: the fill
-              // IS the information here — "this block belongs to the row above
-              // it" — which is the one thing a fill is allowed to carry.
-              return [
-                dataRow,
-                <tr key={`${row.key}-detail`}>
-                  <td
-                    id={panelId}
-                    colSpan={allColumns}
-                    style={{ padding: "var(--density-panel-pad)" }}
-                    className="border-b border-t border-border bg-surface-2 text-left text-[length:var(--density-body)] text-text-2"
-                  >
-                    {panel}
-                  </td>
-                </tr>,
-              ];
-            })}
+          {!detail && !loading && bodyRows.flatMap((g) => g.rows)}
         </tbody>
+        )}
+
+        {/* Detail rows (v3.18): each row that opens is its own tbody holding
+            its open state, so the client island owns the row and its detail
+            row together. A row with nothing to open is a plain tbody. */}
+        {detail &&
+          !loading &&
+          bodyRows.map((g) =>
+            g.hasPanel ? (
+              <LedgerDetailGroup
+                key={g.key}
+                regionId={detailPanelId(g.key)}
+                defaultOpen={Boolean(detail.defaultOpen?.has(g.key))}
+              >
+                {g.rows}
+              </LedgerDetailGroup>
+            ) : (
+              <tbody key={g.key}>{g.rows}</tbody>
+            ),
+          )}
+
 
         {total && !loading && rows.length > 0 && (
           <tfoot>
@@ -731,6 +845,28 @@ export function Ledger<T extends LedgerRow, K extends string = string>({
   );
 }
 
+/**
+ * A group heading row (v3.18): the group's key in mono at the data size in
+ * full ink, then its unit and count in mono caps 10px text-3, on a strong
+ * hairline, with the air above it that separates one group from the last.
+ */
+function groupHeadingRow(rowKey: string, heading: LedgerGroupHeading, span: number): ReactNode {
+  return (
+    <tr key={`${rowKey}-group`} data-ledger-group="">
+      <th
+        scope="rowgroup"
+        colSpan={span}
+        className="border-b border-border-strong px-4 pb-2 pt-4 text-left font-mono text-[10px] font-medium uppercase leading-none tracking-[0.14em] text-text-3"
+      >
+        <span className="mr-3 font-mono text-[length:var(--density-data)] normal-case tracking-normal text-text">
+          {heading.title}
+        </span>
+        {heading.meta}
+      </th>
+    </tr>
+  );
+}
+
 /** First-cell padding of a child row: the cell's 16px plus one 24px step. */
 const CHILD_INDENT = "40px";
 
@@ -773,11 +909,79 @@ const THUMB_SIZE = "calc(var(--density-row) - 8px)";
 // cannot sit beside an accent series or a selected row. The part cannot see
 // its siblings, so this is the caller's rule. Pair it with `marked` on the
 // row, which sets the row in full ink, so the bar is never the only signal.
-export function LedgerBar({ value, max, accent }: { value: number; max: number; accent?: boolean }) {
-  const pct = max > 0 ? Math.max(0, Math.min(100, (value / max) * 100)) : 0;
+//
+// v3.18 adds a TARGET TICK and a DASHED COMPARATOR, both opt-in; a call that
+// uses neither renders exactly as before.
+//
+// - `target`: a 2px paper tick at the target, standing 4px proud of the
+//   track above and below, so it reads as a mark ON the bar and not as part
+//   of the fill. Paper, never a hue: a target is not a warning.
+// - `comparator`: a dashed outline from zero to a second value, drawn over
+//   the track: the hero's "incl. Drawing Foundations", the figure on a wider
+//   basis. A LINE STYLE, not a tint and not a second fill colour, so the two
+//   bars are told apart by the dash (the owner is colour blind).
+// - `label`: the bar's accessible text. With it the bar is `role="img"` and
+//   says what it shows ("3.6% against a 4.5% target; 4.4% including Drawing
+//   Foundations"); without it the bar stays aria-hidden and the row's cells
+//   must carry the figures. Give one whenever the bar carries a target or a
+//   comparator the cells do not.
+// - `size="hero"`: 8px high and a block, for the hero figure on a callout.
+export interface LedgerBarProps {
+  value: number;
+  max: number;
+  accent?: boolean;
+  /** A paper tick at this value, on the same scale as `value` (v3.18). */
+  target?: number;
+  /** A dashed outline from zero to this value, on the same scale (v3.18). */
+  comparator?: number;
+  /** Accessible text. Makes the bar role="img" (v3.18). */
+  label?: string;
+  /** `"hero"`: 8px, a block, for a hero figure (v3.18). Default `"row"`, 4px. */
+  size?: "row" | "hero";
+}
+
+/** A value's share of the track, 0 to 100, clamped. */
+export function barPercent(value: number, max: number): number {
+  return max > 0 && Number.isFinite(value) ? Math.max(0, Math.min(100, (value / max) * 100)) : 0;
+}
+
+export function LedgerBar({ value, max, accent, target, comparator, label, size = "row" }: LedgerBarProps) {
+  const pct = barPercent(value, max);
+  const fill = <span className={accent ? "block h-full bg-accent-mark" : "block h-full bg-text-3"} style={{ width: `${pct}%` }} />;
+  const hasTarget = typeof target === "number" && Number.isFinite(target);
+  const hasComparator = typeof comparator === "number" && Number.isFinite(comparator);
+  if (!hasTarget && !hasComparator && !label && size === "row") {
+    return (
+      <span className="inline-block h-1 w-full min-w-8 bg-surface-3 align-middle" aria-hidden data-accent={accent || undefined}>
+        {fill}
+      </span>
+    );
+  }
+  const box = size === "hero" ? "relative block h-2 w-full bg-surface-3" : "relative inline-block h-1 w-full min-w-8 bg-surface-3 align-middle";
   return (
-    <span className="inline-block h-1 w-full min-w-8 bg-surface-3 align-middle" aria-hidden data-accent={accent || undefined}>
-      <span className={accent ? "block h-full bg-accent-mark" : "block h-full bg-text-3"} style={{ width: `${pct}%` }} />
+    <span
+      className={box}
+      role={label ? "img" : undefined}
+      aria-label={label || undefined}
+      aria-hidden={label ? undefined : true}
+      data-accent={accent || undefined}
+      data-size={size === "hero" ? "hero" : undefined}
+    >
+      {fill}
+      {hasComparator && (
+        <span
+          data-comparator=""
+          className="absolute bottom-[-3px] left-0 top-[-3px] border border-l-0 border-dashed border-series-2"
+          style={{ width: `${barPercent(comparator, max)}%` }}
+        />
+      )}
+      {hasTarget && (
+        <span
+          data-target=""
+          className="absolute bottom-[-4px] top-[-4px] w-[2px] bg-text"
+          style={{ left: `calc(${barPercent(target, max)}% - 1px)` }}
+        />
+      )}
     </span>
   );
 }
