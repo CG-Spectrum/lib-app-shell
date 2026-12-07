@@ -157,3 +157,14 @@ before any of these changes).
   native Show / Hide disclosure with the count after the title. Actions and
   "How it's counted" move to the top of the body, since a disclosure summary
   must not hold other controls.
+
+**Calendar**
+
+- `CalendarEvent.status` (`{ tone, label }`): glyph and word in the week
+  block.
+- `CalendarMonth` (new part): a month grid (`month: "2026-12"`, Monday-first
+  by default) with dated events, all-day `context` lines, `today` marked on
+  its number, a status slot per block, and `+ n more` past `maxPerDay` (3).
+  Same block device as the week view: neutral rule, accent only when
+  selected, type named in text. Logic: `monthGrid`, `weekdayLabels`,
+  `addIsoDays`, `isoWeekday`, `MONTH_CELL_MAX`.

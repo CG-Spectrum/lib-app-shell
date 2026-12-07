@@ -2,12 +2,16 @@
 import {
   DAY_END_MIN,
   DAY_START_MIN,
+  MONTH_CELL_MAX,
   busiestDay,
   isOutOfHours,
   laneGeometry,
   layoutEvents,
+  monthGrid,
+  weekdayLabels,
   type CalendarEvent,
 } from "./calendar-logic";
+import { Status, type StatusTone } from "./Status";
 
 // The week view. Overlaps take lanes, out-of-hours is banded, one day may be
 // marked busiest.
@@ -158,6 +162,11 @@ export function Calendar({
                           {e.type}
                         </span>
                       )}
+                      {e.status && (
+                        <span className="block truncate">
+                          <Status tone={e.status.tone}>{e.status.label}</Status>
+                        </span>
+                      )}
                     </button>
                   );
                 })}
@@ -170,3 +179,134 @@ export function Calendar({
 }
 
 export { DAY_START_MIN, DAY_END_MIN };
+
+/** An event on a month grid: a date, not a time slot. */
+export interface CalendarMonthEvent {
+  key: string;
+  /** ISO date. */
+  date: string;
+  title: string;
+  /** Named in text, never carried by colour alone. */
+  type?: string;
+  /** Glyph and word, in the block. */
+  status?: { tone: StatusTone; label: string };
+  cancelled?: boolean;
+  selected?: boolean;
+}
+
+export interface CalendarMonthProps {
+  /** "2026-12". */
+  month: string;
+  events: CalendarMonthEvent[];
+  /**
+   * All-day context lines under the day number: term dates, holidays, promo
+   * starts. Muted text, not blocks: they frame the day, they are not events.
+   */
+  context?: { date: string; label: string }[];
+  /** ISO date, marked on its day number. */
+  today?: string;
+  /** 1 = Monday (default), 0 = Sunday. */
+  weekStartsOn?: 0 | 1;
+  /** Blocks per day before "+ n more". */
+  maxPerDay?: number;
+  onSelect?: (key: string) => void;
+  className?: string;
+}
+
+/**
+ * The month view (v3.14), beside the week grid rather than inside it: a month
+ * has dates, not time slots, and folding both into one part would make every
+ * prop half-relevant.
+ *
+ * Same block device as the week: surface tone, 3px inside-left rule, neutral
+ * unless SELECTED (the accent's job), name in paper, type named in text, and a
+ * status slot with glyph and word. ⛔ No event-type hue (Jeremy, 21 Oct 2026).
+ * Days of the neighbouring months dim; today takes the accent on its number,
+ * the current item and the only standing green on the grid.
+ */
+export function CalendarMonth({
+  month,
+  events,
+  context = [],
+  today,
+  weekStartsOn = 1,
+  maxPerDay = MONTH_CELL_MAX,
+  onSelect,
+  className = "",
+}: CalendarMonthProps) {
+  const weeks = monthGrid(month, weekStartsOn);
+  const byDate = new Map<string, CalendarMonthEvent[]>();
+  for (const e of events) byDate.set(e.date, [...(byDate.get(e.date) ?? []), e]);
+  const ctxByDate = new Map<string, string[]>();
+  for (const c of context) ctxByDate.set(c.date, [...(ctxByDate.get(c.date) ?? []), c.label]);
+
+  return (
+    <div className={`min-w-0 overflow-x-auto ${className}`}>
+      <div className="grid min-w-[640px] grid-cols-7 gap-px bg-border" role="group" aria-label={month}>
+        {weekdayLabels(weekStartsOn).map((d) => (
+          <div
+            key={d}
+            className="bg-surface px-2 py-2 font-mono text-[10px] uppercase tracking-[0.14em] text-text-3"
+          >
+            {d}
+          </div>
+        ))}
+        {weeks.flat().map((date) => {
+          const inMonth = date.slice(0, 7) === month;
+          const dayEvents = byDate.get(date) ?? [];
+          const shown = dayEvents.slice(0, maxPerDay);
+          const more = dayEvents.length - shown.length;
+          const isToday = date === today;
+          return (
+            <div
+              key={date}
+              data-date={date}
+              className={`min-h-[96px] min-w-0 bg-surface p-2 ${inMonth ? "" : "opacity-45"}`}
+            >
+              <div
+                className={`mb-1 font-mono text-[11px] font-medium tabular-nums ${isToday ? "text-accent" : "text-text-3"}`}
+                aria-current={isToday ? "date" : undefined}
+              >
+                {Number(date.slice(8))}
+                {isToday && <span className="sr-only"> (today)</span>}
+              </div>
+              {(ctxByDate.get(date) ?? []).map((c) => (
+                <div key={c} className="truncate text-[11px] leading-tight text-text-3">
+                  {c}
+                </div>
+              ))}
+              {shown.map((e) => (
+                <button
+                  key={e.key}
+                  type="button"
+                  onClick={onSelect ? () => onSelect(e.key) : undefined}
+                  aria-pressed={e.selected || undefined}
+                  className={[
+                    "mt-1 block w-full min-w-0 overflow-hidden border-l-[3px] bg-surface-2 px-2 py-1 text-left text-[12px]",
+                    e.selected ? "border-l-[var(--color-accent-mark)]" : "border-l-border-strong",
+                    e.cancelled ? "text-text-3 line-through" : "text-text",
+                  ].join(" ")}
+                >
+                  <span className="block truncate">{e.title}</span>
+                  {e.type && (
+                    <span className="block truncate font-mono text-[10px] uppercase tracking-[0.14em] text-text-3">
+                      {e.type}
+                    </span>
+                  )}
+                  {e.status && (
+                    <span className="block truncate">
+                      <Status tone={e.status.tone}>{e.status.label}</Status>
+                    </span>
+                  )}
+                </button>
+              ))}
+              {more > 0 && (
+                <div className="mt-1 font-mono text-[10px] text-text-3">+ {more} more</div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}

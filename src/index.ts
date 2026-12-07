@@ -106,8 +106,8 @@ export {
   niceCeiling,
 } from "./chart-logic";
 export type { Series, Point, ChartKind, ChartTarget, ChartMarker, StackSegment } from "./chart-logic";
-export { Calendar } from "./Calendar";
-export type { CalendarProps } from "./Calendar";
+export { Calendar, CalendarMonth } from "./Calendar";
+export type { CalendarProps, CalendarMonthProps, CalendarMonthEvent } from "./Calendar";
 export {
   DAY_START_MIN,
   DAY_END_MIN,
@@ -121,6 +121,11 @@ export {
   isOutOfHours,
   busiestDay,
   shouldCollapseOwners,
+  monthGrid,
+  weekdayLabels,
+  addIsoDays,
+  isoWeekday,
+  MONTH_CELL_MAX,
 } from "./calendar-logic";
 export type { CalendarEvent, LaneAssignment } from "./calendar-logic";
 export { RecordCard, RecordGrid } from "./RecordCard";
