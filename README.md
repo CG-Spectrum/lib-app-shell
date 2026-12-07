@@ -65,6 +65,10 @@ is the whole surface — no app repo holds a brand value of its own.
 
 ## Changelog
 
+### 3.18.1 (patch)
+
+- **Page width cap back to 1920px.** `--content-max` returns from 1680px (3.15.0) to 1920px, the value every app on 3.13 or older still uses, so the apps that bumped (marketing, leadership) stop reading narrower than the rest of the estate. Owner direction, 7 Dec 2026. Header and tab bar unchanged (full width). Pinned in `src/brand-tokens.test.ts`.
+
 ### 3.18.0 (minor)
 
 The parts the Leadership app's approved 2027 mockup (Board and Targets) needs. Every addition is opt-in: an existing call renders the markup it did in 3.17.0, asserted by `src/backcompat.test.tsx` with no snapshot updated. Tests in `src/v318.test.tsx` and `src/adherence.test.ts`.

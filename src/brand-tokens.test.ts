@@ -300,3 +300,13 @@ describe("the heat ramp", () => {
     for (let i = 1; i < pct.length; i++) expect(pct[i]).toBeGreaterThan(pct[i - 1]);
   });
 });
+
+/* One page width across the estate (owner, 7 Dec 2026). 3.15 set 1680 from the
+   mockups and the two apps that bumped read narrower than everything still on
+   1920. Changing this moves every app's page edge: decide it estate-wide. */
+describe("page width cap", () => {
+  test("--content-max is 1920px, declared once", () => {
+    const decls = [...brandCss.matchAll(/^\s*--content-max\s*:\s*([^;]+);/gm)].map(([, v]) => v.trim());
+    expect(decls).toEqual(["1920px"]);
+  });
+});
