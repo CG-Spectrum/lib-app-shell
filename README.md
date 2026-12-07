@@ -113,3 +113,14 @@ before any of these changes).
   `matchPreset`, `isValidRange`, `isIsoDate`; types `DateRange`,
   `RangePreset`. Dates are ISO strings, never `Date`, so a range cannot shift
   a day across time zones.
+
+**RecordCard**
+
+- `imageKind`: `"portrait"` (default; the mentor mono grade, cover, 4:5,
+  unchanged), `"work"` (student work or a creative: full colour, contain,
+  16:9 well, no grade, crop or overlay, with `credit` rendered `Art · Name`;
+  a missing credit is flagged on the card), `"document"` (A4 aspect, contain,
+  no grade). `imageAlt` overrides the default alt.
+- `children`: a body after the fixed slots (a short `dl`, a quote preview, a
+  Details disclosure). `actions`: a foot pinned to the bottom of the card.
+- `closed`: the whole card at opacity .55, never strike-through.

@@ -120,7 +120,7 @@ export {
 } from "./calendar-logic";
 export type { CalendarEvent, LaneAssignment } from "./calendar-logic";
 export { RecordCard, RecordGrid } from "./RecordCard";
-export type { RecordCardProps } from "./RecordCard";
+export type { RecordCardProps, RecordImageKind } from "./RecordCard";
 export {
   DEFAULT_K,
   SKIN_TARGET,
