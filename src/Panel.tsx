@@ -52,6 +52,17 @@ export interface PanelProps {
    * the body on a collapsible panel.
    */
   collapsible?: boolean | { defaultOpen?: boolean; count?: number };
+  /**
+   * Controlled open state for a collapsible panel (v3.16), so an app can
+   * remember it (a cookie, the URL). Setting `open` makes the panel
+   * collapsible. The head no longer toggles the disclosure itself: a click or
+   * Enter calls `onOpenChange` with the next state and the panel shows
+   * whatever `open` says. Omit both for the uncontrolled native disclosure,
+   * which is unchanged. Needs a client component at the call site, because
+   * `onOpenChange` is a function.
+   */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
   className?: string;
   id?: string;
 }
@@ -64,15 +75,29 @@ export function Panel({
   children,
   flush = false,
   collapsible,
+  open,
+  onOpenChange,
   className = "",
   id,
 }: PanelProps) {
-  if (collapsible) {
-    const opts = collapsible === true ? {} : collapsible;
+  if (collapsible || open !== undefined) {
+    const opts = collapsible === true || !collapsible ? {} : collapsible;
+    const controlled = open !== undefined;
     return (
       <section id={id} className={`min-w-0 bg-surface ${className}`}>
-        <details open={opts.defaultOpen || undefined} className="group">
-          <summary className="flex cursor-pointer list-none flex-wrap items-baseline justify-between gap-2 border-b border-border-strong px-[var(--density-panel-pad)] py-4 [&::-webkit-details-marker]:hidden">
+        <details open={controlled ? open : opts.defaultOpen || undefined} className="group">
+          <summary
+            onClick={
+              controlled
+                ? (e) => {
+                    // The browser would toggle the disclosure itself; the
+                    // prop decides instead, so the two never disagree.
+                    e.preventDefault();
+                    onOpenChange?.(!open);
+                  }
+                : undefined
+            }
+            className="flex cursor-pointer list-none flex-wrap items-baseline justify-between gap-2 border-b border-border-strong px-[var(--density-panel-pad)] py-4 [&::-webkit-details-marker]:hidden">
             <span className="flex min-w-0 flex-wrap items-baseline gap-3">
               {title && (
                 <h3 className="m-0 min-w-0 font-[family-name:var(--brand-display)] text-[22px] font-normal normal-case leading-none tracking-[-0.02em] text-text">

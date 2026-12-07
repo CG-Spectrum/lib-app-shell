@@ -64,7 +64,20 @@ export const SERIES_GREY = [
 export interface Point {
   /** Category or time label, as it appears on the axis. */
   label: string;
-  value: number;
+  /**
+   * The measurement, or `null` for a period with no data (v3.16). A line
+   * BREAKS at null and is never drawn down to zero; a bar or a stack segment
+   * is skipped; the table says "No data". ⛔ Never substitute 0 for a missing
+   * value: a zero is a measurement, a gap is the absence of one.
+   */
+  value: number | null;
+  /**
+   * Low and high ends of the estimate's range, for `kind="interval"` (v3.16):
+   * a 95% interval on an A/B test's conversion rate. Omit both to draw the
+   * estimate alone. Ignored by every other kind.
+   */
+  low?: number | null;
+  high?: number | null;
   /**
    * Accent ONE mark inside a grey series: the worst drop-off, the stage the
    * panel is about. Bar kinds fill the bar in the mark; a line takes a square
@@ -214,9 +227,36 @@ export function pointColour(series: readonly Series[], index: number, point: Poi
 export function stackTotals(series: readonly Series[]): number[] {
   const stacked = series.filter((s) => !s.previous);
   const n = Math.max(0, ...stacked.map((s) => s.points.length));
+  // A null value (no data) adds nothing to the stack: `?? 0` covers it.
   return Array.from({ length: n }, (_, j) =>
     stacked.reduce((sum, s) => sum + Math.max(0, s.points[j]?.value ?? 0), 0),
   );
+}
+
+/** A real number, not a gap (null) or a NaN. */
+export function hasValue(v: number | null | undefined): v is number {
+  return typeof v === "number" && Number.isFinite(v);
+}
+
+/** Every drawable value in a set: gaps (null) left out, never read as 0. */
+export function seriesValues(series: readonly Series[]): number[] {
+  return series.flatMap((s) => s.points.map((p) => p.value).filter(hasValue));
+}
+
+/**
+ * Runs of consecutive drawable points, as index pairs, for a line that BREAKS
+ * at a gap. `[[0, 2], [4, 6]]` draws 0 to 2, lifts the pen at the null in 3,
+ * and resumes at 4. A run of one is an isolated point with a gap either side.
+ */
+export function valueRuns(points: readonly Point[]): [number, number][] {
+  const runs: [number, number][] = [];
+  points.forEach((p, j) => {
+    if (!hasValue(p.value)) return;
+    const last = runs[runs.length - 1];
+    if (last && last[1] === j - 1) last[1] = j;
+    else runs.push([j, j]);
+  });
+  return runs;
 }
 
 export interface StackSegment {
@@ -276,6 +316,13 @@ export interface ChartMarker {
   at: string | number;
   label: string;
   dashed?: boolean;
+  /**
+   * An annotation (v3.16): a short note on what changed at this line, "Prompt
+   * set grew from 10 to 40". Drawn as a second line under the label on the
+   * chart, truncated to fit, and listed in full under the chart, so the note
+   * is readable at any width and reaches a screen reader.
+   */
+  note?: string;
 }
 
 /** Category position of a marker, or null when its label is not on the axis. */
@@ -296,9 +343,7 @@ export function sharedCeiling(
   /** Further values the ceiling must clear: targets. */
   extra: readonly number[] = [],
 ): number {
-  const values = sets.flatMap((set) =>
-    stacked ? stackTotals(set) : set.flatMap((s) => s.points.map((p) => p.value)),
-  );
+  const values = sets.flatMap((set) => (stacked ? stackTotals(set) : seriesValues(set)));
   return yDomain([...values, ...extra])[1];
 }
 
@@ -366,7 +411,12 @@ export function band(index: number, count: number, width: number, gap = 2) {
   return { x: index * slot + gap / 2, w };
 }
 
-export type ChartKind = "line" | "bar" | "hbar" | "stacked" | "stack100";
+/**
+ * `grouped` (v3.16): several series side by side in each category.
+ * `interval` (v3.16): one row per point, the estimate as a square on a
+ * low to high range, for A/B tests; each series is a group of rows.
+ */
+export type ChartKind = "line" | "bar" | "hbar" | "stacked" | "stack100" | "grouped" | "interval";
 
 /**
  * Why a kind cannot draw this configuration, or null. Like the budget, a
@@ -377,6 +427,24 @@ export function chartConfigError(
   series: readonly Series[],
   options: { markers?: readonly ChartMarker[]; target?: ChartTarget } = {},
 ): string | null {
+  // v3.16 kinds first: neither can be reached by an existing call.
+  if (kind === "grouped" && series.some((s) => s.previous)) {
+    return "A previous-period series cannot sit in grouped bars: a dashed bar reads as a partial period. Make last year its own grey series, or the info comparator.";
+  }
+  if (kind === "interval") {
+    if (options.markers?.length) {
+      return "Reference lines mark a category, and an interval chart runs its rows down the side. Use target for a reference value.";
+    }
+    if (options.target && "values" in options.target) {
+      return "An interval chart takes one reference value, not a curve.";
+    }
+    if (series.some((s) => s.accent || s.comparator || s.tone || s.previous)) {
+      return "An interval chart colours a row, not a group: accent the leading row with Point.accent and leave every series grey.";
+    }
+    const bad = series.flatMap((s) => s.points).find((p) => hasValue(p.low) && hasValue(p.high) && p.low > p.high);
+    if (bad) return `The interval for "${bad.label}" runs from a low above its high. Check the order of low and high.`;
+    return null;
+  }
   const stacked = kind === "stacked" || kind === "stack100";
   if (stacked && series.some((s) => s.previous)) {
     return "A previous-period series cannot stack: last year piled on this year is a sum of nothing. Draw it as a line, or as its own chart beside this one.";
@@ -391,4 +459,132 @@ export function chartConfigError(
     return "A 100% stack has no target: every bar reaches 100 by construction.";
   }
   return null;
+}
+
+// ── The "Other" fold (v3.16) ───────────────────────────────────────────────
+
+/**
+ * Fold the grey tail into one "Other" series so an unbounded set (theme
+ * trends, regions, assistants) stays inside the budget. `keep` is how many
+ * grey series survive on their own; the label reads "Other (n)".
+ */
+export interface ChartFold {
+  /** Grey series kept on their own. The rest fold. At most 2 leaves room for Other in the 3-grey budget. */
+  keep: number;
+  /** Name of the folded series. Default "Other". Rendered with the count: "Other (3)". */
+  label?: string;
+}
+
+/** Key of the folded series. */
+export const OTHER_KEY = "__other";
+
+function seriesTotal(s: Series): number {
+  return s.points.reduce((sum, p) => sum + (hasValue(p.value) ? p.value : 0), 0);
+}
+
+/**
+ * The set with its grey tail folded into "Other".
+ *
+ * ⚖️ WHICH GREYS SURVIVE: the `keep` LARGEST by total (gaps count as nothing),
+ * in descending order, so the biggest takes series-1 as the standard's ramp
+ * asks, and "Other" lands last on the weakest step. Chromatic series (accent,
+ * comparator, sage) and previous-period series are never folded and keep
+ * their place. `rank` overrides the totals, for small multiples, where every
+ * panel must keep the SAME series or the panels stop comparing.
+ *
+ * Folds only when it removes at least two series: "Other (1)" is one series
+ * renamed, so a set within one of `keep` comes back unchanged.
+ *
+ * Per category, Other is the sum of the folded values that exist, and null
+ * (no data) only when none of them do. It is partial or projected when any
+ * folded point is. An accent on a folded point is dropped: the tail is not
+ * the point.
+ */
+export function foldSeries(
+  series: readonly Series[],
+  fold: ChartFold,
+  rank?: ReadonlyMap<string, number>,
+): Series[] {
+  const keep = Math.max(0, Math.floor(fold.keep));
+  const greys = series.filter((s) => !isChromatic(s) && !s.previous);
+  if (greys.length <= keep + 1) return [...series];
+  const total = (s: Series) => rank?.get(s.key) ?? seriesTotal(s);
+  const ordered = greys
+    .map((s, i) => ({ s, i }))
+    .sort((a, b) => total(b.s) - total(a.s) || a.i - b.i)
+    .map((x) => x.s);
+  const kept = ordered.slice(0, keep);
+  const folded = ordered.slice(keep);
+  const n = Math.max(0, ...folded.map((s) => s.points.length));
+  const labelSource = folded.reduce((a, b) => (b.points.length > a.points.length ? b : a), folded[0]);
+  const points: Point[] = Array.from({ length: n }, (_, j) => {
+    const at = folded.map((s) => s.points[j]).filter((p): p is Point => Boolean(p));
+    const values = at.map((p) => p.value).filter(hasValue);
+    const point: Point = {
+      label: labelSource.points[j]?.label ?? at[0]?.label ?? "",
+      value: values.length ? values.reduce((a, b) => a + b, 0) : null,
+    };
+    if (at.some((p) => p.partial)) point.partial = true;
+    if (at.some((p) => p.projected)) point.projected = true;
+    return point;
+  });
+  const other: Series = { key: OTHER_KEY, label: `${fold.label ?? "Other"} (${folded.length})`, points };
+  // Chromatic and previous series keep their declared positions; the greys
+  // are re-laid in kept order, then Other.
+  const greyQueue = [...kept, other];
+  const out: Series[] = [];
+  for (const s of series) {
+    if (isChromatic(s) || s.previous) out.push(s);
+    else if (greyQueue.length) {
+      const next = greyQueue.shift();
+      if (next) out.push(next);
+    }
+  }
+  return out;
+}
+
+/** Totals by key across many sets, for folding small multiples on one ranking. */
+export function foldRank(sets: readonly (readonly Series[])[]): Map<string, number> {
+  const rank = new Map<string, number>();
+  for (const set of sets) for (const s of set) rank.set(s.key, (rank.get(s.key) ?? 0) + seriesTotal(s));
+  return rank;
+}
+
+// ── Interval domain (v3.16) ────────────────────────────────────────────────
+
+/** A round step that puts about `count` ticks across `span`. */
+export function niceStep(span: number, count = 4): number {
+  if (!(span > 0)) return 1;
+  const raw = span / count;
+  const pow = Math.pow(10, Math.floor(Math.log10(raw)));
+  for (const step of [1, 2, 2.5, 5, 10]) {
+    if (step * pow >= raw) return step * pow;
+  }
+  return 10 * pow;
+}
+
+/**
+ * The value axis of an interval chart: from a round number at or below the
+ * lowest low to one at or above the highest high.
+ *
+ * ⚖️ NOT ZERO-BASED, unlike bars. An interval chart compares positions of
+ * estimates and the overlap of their ranges, not lengths, so a 2% to 10%
+ * axis tells the truth where a bar starting at 2% would not. Rates below zero
+ * are clamped to a zero floor only when every value is at or above zero.
+ */
+export function intervalDomain(values: readonly number[]): [number, number] {
+  const finite = values.filter(hasValue);
+  if (finite.length === 0) return [0, 1];
+  let lo = Math.min(...finite);
+  let hi = Math.max(...finite);
+  if (lo === hi) {
+    const pad = lo === 0 ? 1 : Math.abs(lo) * 0.1;
+    lo -= pad;
+    hi += pad;
+  }
+  const step = niceStep(hi - lo);
+  let min = Math.floor(lo / step) * step;
+  const max = Math.ceil(hi / step) * step;
+  if (min < 0 && Math.min(...finite) >= 0) min = 0;
+  return [min, max];
 }

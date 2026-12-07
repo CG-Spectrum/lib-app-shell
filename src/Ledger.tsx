@@ -145,6 +145,17 @@ export interface LedgerColumn<T, K extends string = string> {
    * a name has no magnitude, and a total is not on the cells' scale.
    */
   heat?: (row: T) => number | null | undefined;
+  /**
+   * A short secondary line under the cell's value (v3.16): "of 4,960", "vs
+   * 3.1 last month", the URL under a page name. Body face, --color-text-3,
+   * 12px, one line, truncated. Return null for a row with nothing to say.
+   *
+   * ⚠️ A ROW WITH A NOTE GROWS PAST THE DENSITY RUNG to fit the second line.
+   * Use it where the extra line is the point, not to stack every fact into
+   * one cell: a figure the reader compares down the column belongs in its
+   * own column.
+   */
+  note?: (row: T) => ReactNode;
 }
 
 export interface LedgerRow {
@@ -615,11 +626,22 @@ export function Ledger<T extends LedgerRow, K extends string = string>({
                         sticky ? "sticky z-10 bg-surface" : "",
                       ].join(" ")}
                     >
-                      {wrapCell ? (
-                        <div className="line-clamp-3">{c.cell(row)}</div>
-                      ) : (
-                        c.cell(row)
-                      )}
+                      {(() => {
+                        const value = wrapCell ? <div className="line-clamp-3">{c.cell(row)}</div> : c.cell(row);
+                        const note = c.note?.(row);
+                        if (note === undefined || note === null || note === false || note === "") return value;
+                        return (
+                          <>
+                            {value}
+                            <span
+                              className="block overflow-hidden text-ellipsis whitespace-nowrap font-[family-name:var(--brand-body)] text-[12px] font-normal leading-[1.3] text-text-3"
+                              data-cell-note=""
+                            >
+                              {note}
+                            </span>
+                          </>
+                        );
+                      })()}
                     </Cell>
                   );
                 })}
@@ -744,11 +766,18 @@ const THUMB_SIZE = "calc(var(--density-row) - 8px)";
 // An inline bar in a cell. Grey, because a bar in a table is data and the
 // accent is spoken for. Width is a share of the column's own maximum, so bars
 // in one column compare with each other and not across columns.
-export function LedgerBar({ value, max }: { value: number; max: number }) {
+//
+// `accent` (v3.16) fills ONE bar in the accent: the row the panel's written
+// rule singles out (Table 6: "Green only on the row a rule singles out").
+// ⛔ ONE ACCENTED BAR PER PANEL, and it spends the panel's one accent, so it
+// cannot sit beside an accent series or a selected row. The part cannot see
+// its siblings, so this is the caller's rule. Pair it with `marked` on the
+// row, which sets the row in full ink, so the bar is never the only signal.
+export function LedgerBar({ value, max, accent }: { value: number; max: number; accent?: boolean }) {
   const pct = max > 0 ? Math.max(0, Math.min(100, (value / max) * 100)) : 0;
   return (
-    <span className="inline-block h-1 w-full min-w-8 bg-surface-3 align-middle" aria-hidden>
-      <span className="block h-full bg-text-3" style={{ width: `${pct}%` }} />
+    <span className="inline-block h-1 w-full min-w-8 bg-surface-3 align-middle" aria-hidden data-accent={accent || undefined}>
+      <span className={accent ? "block h-full bg-accent-mark" : "block h-full bg-text-3"} style={{ width: `${pct}%` }} />
     </span>
   );
 }

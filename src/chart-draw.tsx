@@ -2,6 +2,7 @@
 import type { ReactNode } from "react";
 import {
   band,
+  hasValue,
   markerIndex,
   pointColour,
   seriesColour,
@@ -55,7 +56,7 @@ export interface Tick {
 }
 
 export interface CartesianModel {
-  kind: Exclude<ChartKind, "hbar">;
+  kind: Exclude<ChartKind, "hbar" | "interval">;
   series: Series[];
   plotH: number;
   domain: [number, number];
@@ -77,7 +78,33 @@ export interface HBarModel {
   title: string;
 }
 
-export type ChartModel = CartesianModel | HBarModel;
+/** Interval rows (v3.16): an estimate and its low to high range per point. */
+export interface IntervalModel {
+  kind: "interval";
+  series: Series[];
+  plotH: number;
+  domain: [number, number];
+  ticks: Tick[];
+  /** Formatted estimate per row, [series][point]: "No data" for a gap. */
+  valueText: string[][];
+  /** The reference line: control rate, benchmark. */
+  target?: { value: number; label?: string };
+  title: string;
+}
+
+export type ChartModel = CartesianModel | HBarModel | IntervalModel;
+
+/** Height of one interval row, and of a group heading row, in px. */
+export const INTERVAL_ROW_PX = 24;
+
+/** Rows an interval chart draws: a heading per group when there are several, then its points. */
+export function intervalRowCount(series: readonly Series[]): number {
+  const points = series.reduce((n, s) => n + s.points.length, 0);
+  return points + (series.length > 1 ? series.length : 0);
+}
+
+/** The word a chart shows where a value is missing. */
+export const NO_DATA = "No data";
 
 /** Width of a mono label in px. */
 export function textPx(text: string): number {
@@ -135,17 +162,18 @@ function Label({
   x: number;
   y: number;
   anchor?: "start" | "middle" | "end";
-  tone?: "2" | "3";
+  tone?: "1" | "2" | "3";
   children: ReactNode;
 }) {
+  const fill = tone === "1" ? "var(--color-text)" : tone === "2" ? "var(--color-text-2)" : "var(--color-text-3)";
   return (
-    <text x={x} y={y} textAnchor={anchor} className="font-mono" fontSize={LABEL_PX} fill={tone === "2" ? "var(--color-text-2)" : "var(--color-text-3)"}>
+    <text x={x} y={y} textAnchor={anchor} className="font-mono" fontSize={LABEL_PX} fill={fill}>
       {children}
     </text>
   );
 }
 
-/** Line, bar, stacked and stack100, laid out at `width` px. */
+/** Line, bar, grouped, stacked and stack100, laid out at `width` px. */
 export function drawCartesian(model: CartesianModel, width: number) {
   const { kind, series, plotH, domain, ticks, target, markers, title } = model;
   const stacked = kind === "stacked" || kind === "stack100";
@@ -213,6 +241,15 @@ export function drawCartesian(model: CartesianModel, width: number) {
             <Label x={flip ? mx - 4 : mx + 4} y={PAD.top + 8} anchor={flip ? "end" : undefined}>
               {m.label}
             </Label>
+            {/* The annotation, under its label. Truncated to the room on
+                that side; Chart lists every note in full under the chart. */}
+            {m.note && (
+              <g data-marker-note="">
+                <Label x={flip ? mx - 4 : mx + 4} y={PAD.top + 20} anchor={flip ? "end" : undefined} tone="2">
+                  {fitText(m.note, flip ? mx - left - 4 : width - mx - 6)}
+                </Label>
+              </g>
+            )}
           </g>
         );
       })}
@@ -267,10 +304,42 @@ export function drawCartesian(model: CartesianModel, width: number) {
           })
         : series.map((s, i) => {
             const colour = seriesColour(series, i);
+            if (kind === "grouped") {
+              // Side by side in each category: the category band (with a
+              // wider gap between groups than between the bars in one) split
+              // evenly, 1px of surface between neighbours.
+              const n = Math.max(1, series.length);
+              return (
+                <g key={s.key} data-series={s.key}>
+                  {s.points.map((p, j) => {
+                    if (!hasValue(p.value)) return null;
+                    const slot = plotW / Math.max(1, labels.length);
+                    const group = band(j, labels.length, plotW, Math.max(4, Math.round(slot * 0.25)));
+                    const subW = Math.max(1, (group.w - (n - 1)) / n);
+                    const bx = left + group.x + i * (subW + 1);
+                    const by = y(p.value);
+                    return (
+                      <Bar
+                        key={`${p.label}-${j}`}
+                        x={bx}
+                        y={by}
+                        w={subW}
+                        h={PAD.top + plotH - by}
+                        colour={pointColour(series, i, p)}
+                        hollow={provisional(p)}
+                      />
+                    );
+                  })}
+                </g>
+              );
+            }
             if (kind === "bar") {
               return (
                 <g key={s.key}>
                   {s.points.map((p, j) => {
+                    // A gap draws no bar. ⛔ Never a zero-height one: a zero
+                    // is a measurement.
+                    if (!hasValue(p.value)) return null;
                     const { x, w } = band(j, s.points.length, plotW);
                     const by = y(p.value);
                     if (provisional(p) || p.accent) {
@@ -291,8 +360,11 @@ export function drawCartesian(model: CartesianModel, width: number) {
                 </g>
               );
             }
-            const last = s.points[s.points.length - 1];
-            const flagged = s.points.some((p) => provisional(p) || p.accent);
+            // The end label sits at the last point that HAS a value.
+            const lastIndex = s.points.map((p) => hasValue(p.value)).lastIndexOf(true);
+            const last = lastIndex >= 0 ? s.points[lastIndex] : undefined;
+            const gappy = s.points.some((p) => !hasValue(p.value));
+            const flagged = gappy || s.points.some((p) => provisional(p) || p.accent);
             const px = (j: number) => left + xScale(j, s.points.length, plotW);
             return (
               <g key={s.key}>
@@ -300,7 +372,7 @@ export function drawCartesian(model: CartesianModel, width: number) {
                   <LineSegments points={s.points} colour={colour} previous={s.previous} x={px} y={y} />
                 ) : (
                   <path
-                    d={s.points.map((p, j) => `${j === 0 ? "M" : "L"}${px(j)},${y(p.value)}`).join(" ")}
+                    d={s.points.map((p, j) => `${j === 0 ? "M" : "L"}${px(j)},${y(p.value ?? 0)}`).join(" ")}
                     fill="none"
                     stroke={colour}
                     strokeWidth={2}
@@ -308,7 +380,7 @@ export function drawCartesian(model: CartesianModel, width: number) {
                   />
                 )}
                 {/* Direct label at the end of the line. Not optional: see Chart.tsx. */}
-                {last && (
+                {last && hasValue(last.value) && (
                   <Label x={endX} y={y(last.value) + 3} tone="2">
                     {endFit(s.label)}
                   </Label>
@@ -392,6 +464,16 @@ export function drawHBar(model: HBarModel, width: number) {
               if (!p) return null;
               const by = PAD.top + row.x + i * sub;
               const bh = Math.max(1, sub - (drawn.length > 1 ? 1 : 0));
+              if (!hasValue(p.value)) {
+                // No bar, and the gap said in a word where the bar would start.
+                return (
+                  <g key={s.key} data-gap="">
+                    <Label x={left + 4} y={by + bh / 2 + 3}>
+                      {NO_DATA}
+                    </Label>
+                  </g>
+                );
+              }
               const end = x(Math.max(0, p.value));
               return (
                 <g key={s.key}>
@@ -427,9 +509,134 @@ export function drawHBar(model: HBarModel, width: number) {
   );
 }
 
+/**
+ * Interval rows, laid out at `width` px (v3.16): the row label down the side,
+ * the range as a 2px rule from low to high, the estimate as a square on it,
+ * the formatted estimate in the right gutter. Several series are several
+ * groups (one A/B test each), each under a heading row.
+ *
+ * ⚖️ THE ACCENTED ROW (the leader) IS NEVER COLOUR ALONE: its square is
+ * larger, its rule heavier and its label in full ink, so it reads as the
+ * leader without the green.
+ */
+export function drawInterval(model: IntervalModel, width: number) {
+  const { series, plotH, domain, ticks, valueText, target, title } = model;
+  const grouped = series.length > 1;
+  const indent = grouped ? 12 : 0;
+  const rowCount = Math.max(1, intervalRowCount(series));
+  const rowH = plotH / rowCount;
+  const labels = series.flatMap((s) => s.points.map((p) => p.label));
+  const longest = Math.max(0, ...labels.map(textPx)) + indent;
+  const left = Math.min(240, Math.max(PAD.left, longest + 12), Math.floor(width * 0.4));
+  const widestValue = Math.max(0, ...valueText.flat().map(textPx));
+  const right = Math.min(Math.max(PAD.right, widestValue + 10), Math.floor(width * 0.3));
+  const plotW = Math.max(40, width - left - right);
+  const vbH = plotH + PAD.top + PAD.bottom;
+  const x = (v: number) => left + xValueScale(v, domain, plotW);
+  const targetLabel = target ? (target.label ?? "Reference") : "";
+  const flipTarget = target ? x(target.value) + 4 + textPx(targetLabel) > width : false;
+  const grey = "var(--color-series-2)";
+
+  let row = 0;
+  const rows: ReactNode[] = [];
+  series.forEach((s, i) => {
+    if (grouped) {
+      const cy = PAD.top + row * rowH + rowH / 2;
+      rows.push(
+        <Label key={`h-${s.key}`} x={0} y={cy + 3}>
+          {fitText(s.label, width)}
+        </Label>,
+      );
+      row += 1;
+    }
+    s.points.forEach((p, j) => {
+      const cy = PAD.top + row * rowH + rowH / 2;
+      row += 1;
+      const accent = Boolean(p.accent);
+      const colour = accent ? "var(--color-accent-mark)" : grey;
+      const hollow = provisional(p);
+      const m = accent ? 10 : 8;
+      rows.push(
+        <g key={`r-${s.key}-${j}`} data-row={p.label} data-accent={accent || undefined}>
+          <Label x={indent} y={cy + 3} tone={accent ? "1" : "2"}>
+            {fitText(p.label, left - indent - 8)}
+          </Label>
+          {hasValue(p.value) ? (
+            <>
+              {hasValue(p.low) && hasValue(p.high) && (
+                <line
+                  x1={x(p.low)}
+                  x2={x(p.high)}
+                  y1={cy}
+                  y2={cy}
+                  stroke={colour}
+                  strokeWidth={accent ? 3 : 2}
+                  strokeDasharray={hollow ? PROVISIONAL_DASH : undefined}
+                />
+              )}
+              <rect
+                x={x(p.value) - m / 2}
+                y={cy - m / 2}
+                width={m}
+                height={m}
+                fill={hollow ? "var(--color-surface)" : colour}
+                stroke={hollow ? colour : undefined}
+                strokeWidth={hollow ? 1.5 : undefined}
+              />
+              <Label x={width - 2} y={cy + 3} anchor="end" tone={accent ? "1" : "2"}>
+                {valueText[i]?.[j] ?? String(p.value)}
+              </Label>
+            </>
+          ) : (
+            <g data-gap="">
+              <Label x={left + 4} y={cy + 3}>
+                {NO_DATA}
+              </Label>
+            </g>
+          )}
+        </g>,
+      );
+    });
+  });
+
+  return (
+    <Frame width={width} height={vbH} title={title}>
+      {ticks.map((t) => (
+        <g key={`t-${t.value}`}>
+          <line x1={x(t.value)} x2={x(t.value)} y1={PAD.top} y2={PAD.top + plotH} stroke="var(--color-text)" strokeOpacity={0.08} strokeWidth={1} />
+          <Label x={x(t.value)} y={vbH - 8} anchor="middle">
+            {t.text}
+          </Label>
+        </g>
+      ))}
+
+      {target && (
+        <g data-reference="">
+          <line
+            x1={x(target.value)}
+            x2={x(target.value)}
+            y1={PAD.top}
+            y2={PAD.top + plotH}
+            stroke="var(--color-text)"
+            strokeWidth={1}
+            strokeDasharray={TARGET_DASH}
+          />
+          <Label x={flipTarget ? x(target.value) - 4 : x(target.value) + 4} y={PAD.top - 4} anchor={flipTarget ? "end" : undefined} tone="2">
+            {targetLabel}
+          </Label>
+        </g>
+      )}
+
+      {rows}
+    </Frame>
+  );
+}
+
 /** The whole chart at `width` px. */
 export function drawChart(model: ChartModel, width: number) {
-  return model.kind === "hbar" ? drawHBar(model, width) : drawCartesian(model, width);
+  if (model.kind === "hbar") return drawHBar(model, width);
+  if (model.kind === "interval") return drawInterval(model, width);
+  return drawCartesian(model, width);
 }
 
 /** A square bar. Hollow and dashed when the period is partial or projected. */
@@ -474,6 +681,9 @@ function LineSegments({
 }) {
   const runs: { dashed: boolean; from: number; to: number }[] = [];
   for (let j = 1; j < points.length; j++) {
+    // 🔴 A GAP LIFTS THE PEN. No segment into or out of a null: the line
+    // breaks rather than diving to zero or bridging the missing period.
+    if (!hasValue(points[j - 1]?.value) || !hasValue(points[j]?.value)) continue;
     const dashed = Boolean(previous) || provisional(points[j]);
     const last = runs[runs.length - 1];
     if (last && last.dashed === dashed && last.to === j - 1) last.to = j;
@@ -487,7 +697,7 @@ function LineSegments({
           key={`${r.from}-${r.to}`}
           d={points
             .slice(r.from, r.to + 1)
-            .map((p, k) => `${k === 0 ? "M" : "L"}${x(r.from + k)},${y(p.value)}`)
+            .map((p, k) => `${k === 0 ? "M" : "L"}${x(r.from + k)},${y(p.value ?? 0)}`)
             .join(" ")}
           fill="none"
           stroke={colour}
@@ -497,11 +707,18 @@ function LineSegments({
         />
       ))}
       {points.map((p, j) =>
-        p.partial || p.accent ? (
+        hasValue(p.value) && isolated(points, j) && !p.partial && !p.accent ? (
+          // A point with a gap on both sides has no segment to draw, so it
+          // takes a small square, or the reading would vanish.
+          <rect key={`iso-${j}`} x={x(j) - 2} y={y(p.value) - 2} width={4} height={4} fill={colour} data-isolated="" />
+        ) : null,
+      )}
+      {points.map((p, j) =>
+        hasValue(p.value) && (p.partial || p.accent) ? (
           <rect
             key={`pt-${j}`}
             x={x(j) - m / 2}
-            y={y(p.value) - m / 2}
+            y={y(p.value ?? 0) - m / 2}
             width={m}
             height={m}
             fill={p.partial ? "var(--color-surface)" : "var(--color-accent-mark)"}
@@ -512,6 +729,20 @@ function LineSegments({
       )}
     </>
   );
+}
+
+/**
+ * A point with a value and a GAP beside it on both sides. A neighbour off the
+ * end of the series is not a gap, so a one-point series is not isolated: that
+ * keeps a pre-3.16 single-point line rendering exactly as it did.
+ */
+function isolated(points: readonly Point[], j: number): boolean {
+  const prev = points[j - 1];
+  const next = points[j + 1];
+  const prevGap = prev === undefined || !hasValue(prev.value);
+  const nextGap = next === undefined || !hasValue(next.value);
+  const anyGap = (prev !== undefined && !hasValue(prev.value)) || (next !== undefined && !hasValue(next.value));
+  return prevGap && nextGap && anyGap;
 }
 
 /** A dashed paper curve through the per-category target, gaps where null. */
