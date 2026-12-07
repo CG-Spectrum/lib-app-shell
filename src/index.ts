@@ -25,6 +25,8 @@ export type { AppNotifications } from "./notifications";
 export { Panel, PanelGrid } from "./Panel";
 export type { PanelProps } from "./Panel";
 export { Status, Notice, Delta } from "./Status";
+export { Callout } from "./Callout";
+export type { CalloutProps } from "./Callout";
 export { Button } from "./Button";
 export type { ButtonProps } from "./Button";
 export { buttonClassName, pressedClassName } from "./button-logic";

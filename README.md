@@ -124,3 +124,11 @@ before any of these changes).
 - `children`: a body after the fixed slots (a short `dl`, a quote preview, a
   Details disclosure). `actions`: a foot pinned to the bottom of the card.
 - `closed`: the whole card at opacity .55, never strike-through.
+
+**Callout** (new part)
+
+- `<Callout figure="41%" caption="of leads came from organic search" />`
+  renders a `<figure>` on the shipped `.callout` class: hero figure, caption
+  in `--color-text-3` on a 48ch measure. `<Callout>statement</Callout>`
+  renders a pulled statement. No tone prop: a callout takes no hue and is not
+  a notice. One per screenful, never two in a row.
