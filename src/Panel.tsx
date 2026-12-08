@@ -32,10 +32,27 @@ import { howCountedRegionId, resolveHowCounted, type HowCountedProp, type Resolv
 // toggle in the head that opens this panel's method under the head; the body
 // is for the numbers. The string form, an href to a foot-of-page panel, still
 // renders exactly as before and is deprecated.
+//
+// ⚖️ THE HEAD HAS ONE ORDER (v3.19, owner ruling 8 Dec 2026). The title sits
+// alone on the left. On the right, in this order: the status (if any), the
+// freshness, the "+ How it's counted" toggle, then the actions and the reveal
+// toggle. The method toggle used to sit beside the title as an underlined
+// link, which made the title row read as a sentence with a link in it; on the
+// right it is one more quiet control in the head's tool strip. Every panel
+// gets this layout with no change at the call site.
+//
+// ⚖️ THE EDGE (v3.19). In dark a panel carries a 1px --color-edge, drawn as an
+// inset outline so it takes no layout and sits above a flush ledger's rows.
+// Light sets the token transparent, so light renders as before.
 
 export interface PanelProps {
   /** Panel title. Stack Sans Notch 22, sentence case, no full stop. */
   title?: ReactNode;
+  /**
+   * The panel's state, first on the right of the head (v3.19): a `<Status>`,
+   * "Below target". One per panel; a list of flags is a Notice in the body.
+   */
+  status?: ReactNode;
   /**
    * Freshness, in the head, mono caps: "Updated 11:30 · HubSpot".
    * Name the source. "Updated 11:30" alone cannot be checked by anybody.
@@ -112,6 +129,7 @@ export interface PanelReveal {
 
 export function Panel({
   title,
+  status,
   freshness,
   howCounted,
   actions,
@@ -129,7 +147,7 @@ export function Panel({
     const opts = collapsible === true || !collapsible ? {} : collapsible;
     const controlled = open !== undefined;
     return (
-      <section id={id} className={`min-w-0 bg-surface ${className}`}>
+      <section id={id} className={`${SURFACE} ${className}`}>
         <details open={controlled ? open : opts.defaultOpen || undefined} className="group">
           <summary
             onClick={
@@ -156,6 +174,7 @@ export function Panel({
               )}
             </span>
             <span className="flex min-w-0 flex-wrap items-baseline gap-3">
+              {status}
               {freshness && (
                 <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-text-3">{freshness}</span>
               )}
@@ -172,12 +191,7 @@ export function Panel({
               {(how || actions) && (
                 <div className="flex flex-wrap items-baseline justify-between gap-3 px-[var(--density-panel-pad)] pt-4">
                   {how?.kind === "link" ? (
-                    <a
-                      href={how.href}
-                      className="font-mono text-[10px] uppercase tracking-[0.14em] text-text-3 underline underline-offset-2 hover:text-accent"
-                    >
-                      How it&apos;s counted
-                    </a>
+                    <HowCountedLink href={how.href} />
                   ) : how?.kind === "content" ? (
                     <HowCountedToggle label={how.label} />
                   ) : (
@@ -195,37 +209,23 @@ export function Panel({
     );
   }
 
-  const hasHead = Boolean(title || freshness || how || actions || reveal);
+  const hasHead = Boolean(title || status || freshness || how || actions || reveal);
 
   const inner = (
     <>
       {hasHead && (
-        <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-border-strong px-[var(--density-panel-pad)] py-4">
-          <div className="flex min-w-0 flex-wrap items-baseline gap-3">
-            {title && (
-              <h3 className="m-0 min-w-0 font-[family-name:var(--brand-display)] text-[22px] font-normal normal-case leading-none tracking-[-0.02em] text-text">
-                {title}
-              </h3>
-            )}
-            {how?.kind === "link" && (
-              <a
-                href={how.href}
-                className="font-mono text-[10px] uppercase tracking-[0.14em] text-text-3 underline underline-offset-2 hover:text-accent"
-              >
-                How it&apos;s counted
-              </a>
-            )}
-            {how?.kind === "content" && <HowCountedToggle label={how.label} />}
-          </div>
-          <div className="flex min-w-0 flex-wrap items-baseline gap-3">
-            {freshness && (
-              <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-text-3">
-                {freshness}
-              </span>
-            )}
-            {actions}
-            {reveal && <RevealToggle label={reveal.label} openLabel={reveal.openLabel} />}
-          </div>
+        <div className={HEAD} data-panel-head="">
+          {title && <h3 className={TITLE}>{title}</h3>}
+          {(status || freshness || how || actions || reveal) && (
+            <div className="ml-auto flex min-w-0 flex-wrap items-baseline justify-end gap-3" data-panel-head-right="">
+              {status}
+              {freshness && <span className={FRESHNESS}>{freshness}</span>}
+              {how?.kind === "link" && <HowCountedLink href={how.href} />}
+              {how?.kind === "content" && <HowCountedToggle label={how.label} />}
+              {actions}
+              {reveal && <RevealToggle label={reveal.label} openLabel={reveal.openLabel} />}
+            </div>
+          )}
         </div>
       )}
       {how?.kind === "content" && <HowCountedRegion className={REGION}>{how.content}</HowCountedRegion>}
@@ -240,12 +240,36 @@ export function Panel({
   );
 
   return (
-    <section
-      id={id}
-      className={`min-w-0 bg-surface ${className}`}
-    >
+    <section id={id} className={`${SURFACE} ${className}`}>
       {withHowCounted(how, id, reveal ? withReveal(reveal, id, inner) : inner)}
     </section>
+  );
+}
+
+// The panel's own box: surface tone and, from v3.19, the 1px edge. An inset
+// outline rather than a border, so the box keeps its size in both themes and
+// the edge paints over a flush ledger's sticky cells instead of under them.
+const SURFACE = "min-w-0 bg-surface outline -outline-offset-1 outline-edge";
+
+const HEAD =
+  "flex flex-wrap items-baseline justify-between gap-2 border-b border-border-strong px-[var(--density-panel-pad)] py-4";
+const TITLE =
+  "m-0 min-w-0 font-[family-name:var(--brand-display)] text-[22px] font-normal normal-case leading-none tracking-[-0.02em] text-text";
+const FRESHNESS = "font-mono text-[10px] uppercase tracking-[0.14em] text-text-3";
+
+/**
+ * The deprecated href form of `howCounted`: a link to a method panel elsewhere
+ * on the page. Unchanged in look; from v3.19 it sits on the right of the head
+ * with the content form's toggle, not beside the title.
+ */
+export function HowCountedLink({ href }: { href: string }) {
+  return (
+    <a
+      href={href}
+      className="font-mono text-[10px] uppercase tracking-[0.14em] text-text-3 underline underline-offset-2 hover:text-accent"
+    >
+      How it&apos;s counted
+    </a>
   );
 }
 

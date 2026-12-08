@@ -199,7 +199,11 @@ export interface LedgerRow {
 
 /** `LedgerRow.heading` (v3.18). */
 export interface LedgerGroupHeading {
-  /** The group's key or name, in mono at the data size in full ink: `stage_target`. */
+  /**
+   * The group's name, in the display face at 16px semibold in full ink
+   * (v3.19; mono at the data size before). A heading reads as a section, so
+   * prefer the name a reader uses ("Stage targets") over a column key.
+   */
   title: ReactNode;
   /** The unit and the count, mono caps 10px text-3: "% of leads · 5 rows". */
   meta?: ReactNode;
@@ -456,9 +460,14 @@ export function Ledger<T extends LedgerRow, K extends string = string>({
   // Each record's rows, in order: a group heading when it carries one, the
   // data row, and its detail row when it has one. One tbody holds them all,
   // as before, unless `detail` gives each opening row a tbody of its own.
+  // Group headings (v3.19): the first one sits on the head's own rule with
+  // ordinary padding; every later one takes 40px of air above it, and the row
+  // above it drops its hairline so the heading's 2px rule is the only line.
+  const firstHeading = rows.findIndex((r) => Boolean(r.heading));
   const bodyRows: { key: string; hasPanel: boolean; rows: ReactNode[] }[] = loading
     ? []
-    : rows.map((row) => {
+    : rows.map((row, index) => {
+              const beforeHeading = Boolean(rows[index + 1]?.heading);
               // `render` decides whether this row has anything to open, so it
               // is called once and the result is reused by the panel. A row
               // that returns null gets an empty cell, not a dead button.
@@ -479,7 +488,7 @@ export function Ledger<T extends LedgerRow, K extends string = string>({
                 data-child={row.child || undefined}
                 style={{ height: "var(--density-row)" }}
                 className={[
-                  "border-b border-border",
+                  beforeHeading ? "" : "border-b border-border",
                   row.closed ? "opacity-55" : "",
                   // 🔴 THE HOVER WASH DREW NOTHING IN LIGHT MODE. It was
                   // `rgba(233,230,223,0.04)` — #e9e6df is --color-text's DARK
@@ -596,7 +605,9 @@ export function Ledger<T extends LedgerRow, K extends string = string>({
 
               // A group heading (v3.18) is a row of its own ABOVE the row that
               // carries it: a th spanning the table, never a record.
-              const lead = row.heading ? [groupHeadingRow(row.key, row.heading, allColumns)] : [];
+              const lead = row.heading
+                ? [groupHeadingRow(row.key, row.heading, allColumns, index === firstHeading)]
+                : [];
 
               if (detail) {
                 return {
@@ -606,7 +617,7 @@ export function Ledger<T extends LedgerRow, K extends string = string>({
                     ? [
                         ...lead,
                         dataRow,
-                        <LedgerDetailRow key={`${row.key}-detail`} colSpan={allColumns}>
+                        <LedgerDetailRow key={`${row.key}-detail`} colSpan={allColumns} beforeGroup={beforeHeading}>
                           {panel}
                         </LedgerDetailRow>,
                       ]
@@ -640,7 +651,7 @@ export function Ledger<T extends LedgerRow, K extends string = string>({
                     id={panelId}
                     colSpan={allColumns}
                     style={{ padding: "var(--density-panel-pad)" }}
-                    className="border-b border-t border-border bg-surface-2 text-left text-[length:var(--density-body)] text-text-2"
+                    className={`${beforeHeading ? "" : "border-b "}border-t border-border bg-surface-2 text-left text-[length:var(--density-body)] text-text-2`}
                   >
                     {panel}
                   </td>
@@ -659,7 +670,7 @@ export function Ledger<T extends LedgerRow, K extends string = string>({
                 <th
                   aria-hidden
                   style={{ width: EXPAND_COLUMN_WIDTH }}
-                  className="border-b border-border"
+                  className="border-b border-border bg-ledger-head"
                 />
               )}
               {groups.map((g, i) =>
@@ -668,12 +679,12 @@ export function Ledger<T extends LedgerRow, K extends string = string>({
                     key={`${g.label}-${i}`}
                     colSpan={g.span}
                     scope="colgroup"
-                    className="border-b border-border px-4 pb-1 pt-3 text-left font-mono text-[10px] uppercase tracking-[0.14em] text-text-3"
+                    className="border-b border-border bg-ledger-head px-4 pb-1 pt-3 text-left font-mono text-[10px] uppercase tracking-[0.14em] text-text-3"
                   >
                     {g.label}
                   </th>
                 ) : (
-                  <th key={`spacer-${i}`} colSpan={g.span} className="border-b border-border" />
+                  <th key={`spacer-${i}`} colSpan={g.span} className="border-b border-border bg-ledger-head" />
                 ),
               )}
             </tr>
@@ -688,7 +699,7 @@ export function Ledger<T extends LedgerRow, K extends string = string>({
                 }}
                 className={[
                   "border-b border-border-strong py-3",
-                  wide ? "sticky z-10 bg-surface" : "",
+                  wide ? "sticky z-10 bg-ledger-head-pinned" : "bg-ledger-head",
                 ].join(" ")}
               >
                 {/* An unnamed column full of buttons is announced as an
@@ -715,7 +726,10 @@ export function Ledger<T extends LedgerRow, K extends string = string>({
                     "whitespace-nowrap border-b border-border-strong px-4 py-3 font-mono text-[10px] font-medium uppercase tracking-[0.14em]",
                     c.align === "right" ? "text-right" : "text-left",
                     active ? "text-text" : "text-text-3",
-                    sticky ? "sticky z-10 bg-surface" : "",
+                    // The header band (v3.19): surface-2 in dark, nothing in
+                    // light. The pinned cell needs an opaque ground in both,
+                    // because the columns scroll beneath it.
+                    sticky ? "sticky z-10 bg-ledger-head-pinned" : "bg-ledger-head",
                   ].join(" ")}
                 >
                   {c.sortable && onSort ? (
@@ -846,19 +860,26 @@ export function Ledger<T extends LedgerRow, K extends string = string>({
 }
 
 /**
- * A group heading row (v3.18): the group's key in mono at the data size in
- * full ink, then its unit and count in mono caps 10px text-3, on a strong
- * hairline, with the air above it that separates one group from the last.
+ * A group heading row (v3.18), read as a section since v3.19 (owner ask 8 Dec
+ * 2026, "tough to read the sections"): the group's name in the display face
+ * at 16px semibold in full ink, then its unit and count kept small in mono
+ * caps 10px text-3, on a 2px strong rule. Every heading but the first takes
+ * 40px of air above it, and the row above it carries no rule of its own, so
+ * the air and the 2px rule are the only separation and nothing reads as a
+ * double line.
  */
-function groupHeadingRow(rowKey: string, heading: LedgerGroupHeading, span: number): ReactNode {
+function groupHeadingRow(rowKey: string, heading: LedgerGroupHeading, span: number, first: boolean): ReactNode {
   return (
     <tr key={`${rowKey}-group`} data-ledger-group="">
       <th
         scope="rowgroup"
         colSpan={span}
-        className="border-b border-border-strong px-4 pb-2 pt-4 text-left font-mono text-[10px] font-medium uppercase leading-none tracking-[0.14em] text-text-3"
+        className={[
+          "border-b-2 border-border-strong px-4 pb-2 text-left font-mono text-[10px] font-medium uppercase leading-none tracking-[0.14em] text-text-3",
+          first ? "pt-4" : "pt-10",
+        ].join(" ")}
       >
-        <span className="mr-3 font-mono text-[length:var(--density-data)] normal-case tracking-normal text-text">
+        <span className="mr-3 font-[family-name:var(--brand-display)] text-[16px] font-semibold normal-case leading-[1.2] tracking-normal text-text">
           {heading.title}
         </span>
         {heading.meta}
@@ -952,12 +973,15 @@ export function LedgerBar({ value, max, accent, target, comparator, label, size 
   const hasComparator = typeof comparator === "number" && Number.isFinite(comparator);
   if (!hasTarget && !hasComparator && !label && size === "row") {
     return (
-      <span className="inline-block h-1 w-full min-w-8 bg-surface-3 align-middle" aria-hidden data-accent={accent || undefined}>
+      <span className="inline-block h-1 w-full min-w-8 bg-track align-middle" aria-hidden data-accent={accent || undefined}>
         {fill}
       </span>
     );
   }
-  const box = size === "hero" ? "relative block h-2 w-full bg-surface-3" : "relative inline-block h-1 w-full min-w-8 bg-surface-3 align-middle";
+  // The track is --color-track (v3.19), a translucent step that reads on any
+  // ground. It was surface-3, the Callout's own ground, so a bar in a Callout
+  // lost its track and the target tick floated.
+  const box = size === "hero" ? "relative block h-2 w-full bg-track" : "relative inline-block h-1 w-full min-w-8 bg-track align-middle";
   return (
     <span
       className={box}

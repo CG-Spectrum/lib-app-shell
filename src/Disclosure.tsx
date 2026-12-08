@@ -183,7 +183,16 @@ export function DetailToggleButton({
 }
 
 /** The full-width detail row under its data row. Closed is hidden on screen only. */
-export function LedgerDetailRow({ colSpan, children }: { colSpan: number; children?: ReactNode }) {
+export function LedgerDetailRow({
+  colSpan,
+  beforeGroup = false,
+  children,
+}: {
+  colSpan: number;
+  /** The next row is a group heading (v3.19): drop the bottom hairline so its 2px rule stands alone. */
+  beforeGroup?: boolean;
+  children?: ReactNode;
+}) {
   const scope = useContext(DisclosureContext);
   if (!scope) return null;
   return (
@@ -192,7 +201,7 @@ export function LedgerDetailRow({ colSpan, children }: { colSpan: number; childr
         id={scope.regionId}
         colSpan={colSpan}
         style={{ padding: "var(--density-panel-pad)" }}
-        className="border-b border-t border-border bg-surface-2 text-left text-[length:var(--density-body)] text-text-2"
+        className={`${beforeGroup ? "" : "border-b "}border-t border-border bg-surface-2 text-left text-[length:var(--density-body)] text-text-2`}
       >
         {children}
       </td>

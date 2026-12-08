@@ -57,16 +57,18 @@ describe("content form: collapsed by default", () => {
     expect(out).toContain(">Method<");
   });
 
-  it("the toggle is body face 13px text-2, underlined, accent only on hover, never filled", () => {
+  // v3.19: no underline; it is a quiet text button on the right of the head.
+  it("the toggle is body face 13px text-2, not underlined, accent only on hover, never filled", () => {
     const out = html(<Panel title="Leads" howCounted={method}>Body</Panel>);
     const button = out.slice(out.indexOf("<button"), out.indexOf("</button>"));
     expect(button).toContain("font-[family-name:var(--brand-body)]");
     expect(button).toContain("text-[13px]");
     expect(button).toContain("text-text-2");
-    expect(button).toContain("underline");
+    expect(button).not.toMatch(/(?<![\w-])underline(?![\w-])/);
     expect(button).toContain("hover:text-accent");
     expect(button).not.toMatch(/\bbg-accent/);
-    expect(button).not.toContain("font-mono");
+    // The button itself is body face; only the +/− glyph inside it is mono.
+    expect(button.slice(0, button.indexOf(">"))).not.toContain("font-mono");
   });
 });
 

@@ -73,10 +73,13 @@ export function HowCountedScope({
 }
 
 /**
- * The head's toggle. Body face 13px, text-2 at rest, accent on hover,
- * underlined: the link's register, never the filled accent (that is the one
- * green per panel). The "+" / "−" glyph changes shape with the state, so the
- * state is readable without colour.
+ * The head's toggle, on the right of the head after the status and the
+ * freshness (v3.19). "+ How it's counted": the glyph BEFORE the words, a quiet
+ * text button in the body face at 13px, text-2 at rest, accent on hover, no
+ * underline. Before v3.19 it was an underlined link beside the title, which
+ * made the title row read as a sentence with a link in it. Never the filled
+ * accent (that is the one green per panel). The "+" / "−" glyph changes shape
+ * with the state, so the state is readable without colour.
  */
 export function HowCountedToggle({ label }: { label: string }) {
   const scope = useContext(HowCountedContext);
@@ -114,12 +117,12 @@ export function HowCountedButton({
       aria-controls={controls}
       onClick={onToggle}
       data-how-counted-toggle=""
-      className="m-0 inline-flex cursor-pointer items-baseline gap-1 border-0 bg-transparent p-0 font-[family-name:var(--brand-body)] text-[13px] leading-[1.2] text-text-2 underline underline-offset-2 hover:text-accent"
+      className="m-0 inline-flex cursor-pointer items-baseline gap-[6px] whitespace-nowrap border-0 bg-transparent p-0 font-[family-name:var(--brand-body)] text-[13px] leading-[1.2] text-text-2 hover:text-accent"
     >
-      {label}
-      <span aria-hidden="true" className="how-counted-glyph inline-block w-[1ch] text-center no-underline">
+      <span aria-hidden="true" className="how-counted-glyph inline-block w-[1ch] text-center font-mono font-medium">
         {howCountedGlyph(open)}
       </span>
+      {label}
     </button>
   );
 }

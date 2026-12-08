@@ -83,7 +83,7 @@ export function Kpi({ label, value, context, actual, target, state, className = 
         {missing ? "Not set" : value}
       </Value>
 
-      {showBar && <TargetBar actual={actual} target={target} below={resolved.kind === "below-target"} />}
+      {showBar && <TargetBar actual={actual} target={target} />}
 
       {(context || resolved.kind === "below-target" || missing || resolved.kind === "not-validated") && (
         <div className="mt-2 flex flex-wrap items-baseline gap-2 text-[13px] text-text-3">
@@ -106,7 +106,14 @@ export function Kpi({ label, value, context, actual, target, state, className = 
 // Fill to actual, a paper tick at target. Grey fill, because the bar is data;
 // the accent is reserved for the one thing a panel singles out, and every tile
 // having it would mean none of them do.
-function TargetBar({ actual, target, below }: { actual: number; target: number; below: boolean }) {
+//
+// ⚖️ GREY IN EVERY STATE (v3.19). Below target the fill used to turn red, which
+// made hue the only thing on the bar saying so: a colour-blind reader saw the
+// same grey-ish bar either way. The bar now shows only how far the figure is
+// from the tick, and below-target is said by the signed "−n to target" line
+// under it (a sign and words, so it reads without colour; a panel can add a
+// Status word in its head).
+function TargetBar({ actual, target }: { actual: number; target: number }) {
   // Clamp so an overshoot fills the track rather than overflowing the panel,
   // and so a negative actual does not render a bar growing leftwards.
   const pct = Math.max(0, Math.min(100, (actual / target) * 100));
@@ -115,11 +122,8 @@ function TargetBar({ actual, target, below }: { actual: number; target: number; 
   const tickPct = 100;
 
   return (
-    <div className="relative h-1 w-full bg-surface-3" role="presentation">
-      <div
-        className={`absolute inset-y-0 left-0 ${below ? "bg-bad" : "bg-text-3"}`}
-        style={{ width: `${pct}%` }}
-      />
+    <div className="relative h-1 w-full bg-track" role="presentation">
+      <div className="absolute inset-y-0 left-0 bg-text-3" style={{ width: `${pct}%` }} />
       <div className="absolute inset-y-[-2px] w-px bg-text" style={{ left: `${tickPct}%` }} />
     </div>
   );
@@ -127,8 +131,12 @@ function TargetBar({ actual, target, below }: { actual: number; target: number; 
 
 // KPIs as their own surfaces on the field, separated by --panel-gap. Same rule
 // as PanelGrid since v3.0.0: the AIR is the separator, not a 1px divider.
-// Each tile carries the panel tone, so a row of four reads as four objects on
+// Each tile carries a surface, so a row of four reads as four objects on
 // the near-black rather than one strip cut into quarters.
+//
+// ⚖️ v3.19: the tile's ground is --color-tile (surface-2 in dark, the panel's
+// white in light) and it carries the panel's 1px --color-edge, so in dark a
+// row of tiles reads as a step above the panels around it. Light unchanged.
 export function KpiRow({
   children,
   className = "",
@@ -183,7 +191,7 @@ export function KpiRow({
   }
   return (
     <Tag
-      className={`grid grid-cols-1 gap-[var(--panel-gap)] sm:grid-cols-2 lg:grid-cols-4 [&>*]:bg-surface ${className}`}
+      className={`grid grid-cols-1 gap-[var(--panel-gap)] sm:grid-cols-2 lg:grid-cols-4 [&>*]:bg-tile [&>*]:outline [&>*]:-outline-offset-1 [&>*]:outline-edge ${className}`}
     >
       {tiles}
     </Tag>
