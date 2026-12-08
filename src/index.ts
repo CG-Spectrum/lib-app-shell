@@ -22,10 +22,15 @@ export type { AppNotifications } from "./notifications";
 // Apps COMPOSE these; apps never restyle them. If one cannot do the job,
 // extend it here rather than rebuilding it locally — that is how the estate
 // ended up with 22 tables and 14 charts. See src/styles/ADHERENCE.md.
-export { Panel, PanelGrid, revealRegionId } from "./Panel";
+export { Panel, PanelGrid, revealRegionId, renderFreshness } from "./Panel";
 export type { PanelProps, PanelReveal } from "./Panel";
+export { durationMs, isStale, freshnessText, isFreshnessObject } from "./freshness-logic";
+export type { PanelFreshness } from "./freshness-logic";
+export { foldCookieName, parseFoldCookie, foldCookieString, initialFoldOpen } from "./fold-logic";
 export { Field, Input, Select, Textarea, fieldIds, joinIds } from "./Field";
 export type { FieldProps, InputProps, SelectProps, SelectOption, TextareaProps } from "./Field";
+export { Checkbox, Radio, CheckboxGroup, RadioGroup, nextChecked } from "./Choice";
+export type { ChoiceProps, ChoiceOption, CheckboxGroupProps, RadioGroupProps } from "./Choice";
 export { Section } from "./Section";
 export type { SectionProps } from "./Section";
 export { HOW_COUNTED_LABEL, howCountedRegionId, opensFromHash, resolveHowCounted } from "./how-counted-logic";
@@ -36,6 +41,9 @@ export { Callout } from "./Callout";
 export type { CalloutProps } from "./Callout";
 export { Button } from "./Button";
 export type { ButtonProps } from "./Button";
+export type { ButtonConfirm } from "./ConfirmButton";
+export { confirmStep } from "./confirm-logic";
+export type { ConfirmState, ConfirmEvent } from "./confirm-logic";
 export { buttonClassName, pressedClassName } from "./button-logic";
 export type { ButtonVariant, ButtonSize } from "./button-logic";
 export type { StatusProps, NoticeProps, StatusTone } from "./Status";
@@ -63,8 +71,11 @@ export type {
   LedgerDetail,
   LedgerGroupHeading,
   LedgerBarProps,
+  LedgerDrawer,
   SortDirection,
 } from "./Ledger";
+export { HScroll } from "./HScroll";
+export { OWN_CLICK_SELECTOR, isOwnClickTarget, rowHasEditableCell, rowClickOpens } from "./ledger-open-logic";
 export { Filters, Segmented, RangePicker } from "./Filters";
 export type {
   FiltersProps,
@@ -135,7 +146,7 @@ export {
   bandValues,
 } from "./chart-logic";
 export type { Series, Point, ChartKind, ChartTarget, ChartMarker, StackSegment, ChartFold, ChartBand } from "./chart-logic";
-export { Calendar, CalendarMonth } from "./Calendar";
+export { Calendar, CalendarMonth, KindLine } from "./Calendar";
 export type { CalendarProps, CalendarMonthProps, CalendarMonthEvent } from "./Calendar";
 export {
   DAY_START_MIN,
@@ -155,8 +166,10 @@ export {
   addIsoDays,
   isoWeekday,
   MONTH_CELL_MAX,
+  kindLine,
+  calendarLineClass,
 } from "./calendar-logic";
-export type { CalendarEvent, LaneAssignment } from "./calendar-logic";
+export type { CalendarEvent, CalendarLine, LaneAssignment } from "./calendar-logic";
 export { RecordCard, RecordGrid } from "./RecordCard";
 export type { RecordCardProps, RecordImageKind } from "./RecordCard";
 export {
@@ -200,3 +213,46 @@ export type { Scale } from "./scale";
 export { buildUrl } from "./url-state";
 export { useUrlState } from "./useUrlState";
 export type { UrlStateCodec, UrlState } from "./useUrlState";
+
+// ── 3.20 layout parts ───────────────────────────────────────────────────────
+export { PageHead, titleWithStop, NOTCH_CLIP } from "./PageHead";
+export type { PageHeadProps } from "./PageHead";
+export { PageWithRail } from "./PageWithRail";
+export type { PageWithRailProps } from "./PageWithRail";
+export { useChromeOffset } from "./useChromeOffset";
+export {
+  RAIL_WIDTH,
+  RAIL_BREAKPOINT,
+  RAIL_GAP,
+  RAIL_MIN_HEIGHT,
+  RAIL_MORE_AFTER,
+  RAIL_MORE_SHOW,
+  CHROME_VAR,
+  NONE,
+  chromeOffset,
+  railMaxHeight,
+  railOptionOn,
+  railAllOn,
+  nextRailSelection,
+  railMoreSplit,
+  EXTERNAL_MARKS,
+  externalKind,
+} from "./rail-logic";
+export type { ChromeBox, RailFit } from "./rail-logic";
+export { Drawer, DrawerBlock, DrawerFigures, DrawerFields, useDrawer, openerSelector, rowSelector } from "./Drawer";
+export type { DrawerProps, DrawerState, DrawerBlockProps, UseDrawerOptions } from "./Drawer";
+export {
+  OPEN_PARAM,
+  DRAWER_WIDTH,
+  TYPING_SELECTOR,
+  drawerPosition,
+  positionLabel,
+  stepKey,
+  isTypingTarget,
+  drawerKeyAction,
+  readOpenParam,
+  withOpenParam,
+} from "./drawer-logic";
+export type { DrawerSize, DrawerPosition, DrawerKeyEvent } from "./drawer-logic";
+export { ExternalLink, markLetters } from "./ExternalLink";
+export type { ExternalLinkProps } from "./ExternalLink";

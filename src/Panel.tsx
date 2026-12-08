@@ -3,6 +3,9 @@ import type { ReactNode } from "react";
 import { HowCountedRegion, HowCountedScope, HowCountedToggle } from "./HowCounted";
 import { DisclosureScope, RevealRegion, RevealToggle } from "./Disclosure";
 import { howCountedRegionId, resolveHowCounted, type HowCountedProp, type ResolvedHowCounted } from "./how-counted-logic";
+import { FoldHead, FoldRegion, FoldSection } from "./Fold";
+import { Status } from "./Status";
+import { freshnessText, isFreshnessObject, isStale, type PanelFreshness } from "./freshness-logic";
 
 // The container every data surface sits in. Surface tone, square corners, no
 // shadow, and — since v3.0.0 — no outer border: it is separated by AIR on a
@@ -56,8 +59,12 @@ export interface PanelProps {
   /**
    * Freshness, in the head, mono caps: "Updated 11:30 · HubSpot".
    * Name the source. "Updated 11:30" alone cannot be checked by anybody.
+   *
+   * `{ at, staleAfter, source? }` (v3.20): the part writes the stamp and,
+   * once the data is older than `staleAfter`, adds an "Overdue" status word
+   * beside it, so a feed that stopped is visible without reading the time.
    */
-  freshness?: ReactNode;
+  freshness?: ReactNode | PanelFreshness;
   /**
    * "How it's counted", in the head. Methodology never sits in the body.
    *
@@ -113,8 +120,35 @@ export interface PanelProps {
    * and the body's wrapper are a small client island (src/Disclosure.tsx).
    */
   reveal?: PanelReveal;
+  /**
+   * A panel the reader folds to its head (v3.20): a − / + button at the
+   * start of the head, and a click anywhere on the head that is not a
+   * control toggles too. Closed, only the head shows. `true` or `"open"`
+   * starts open, `"closed"` starts shut. The choice is remembered per page
+   * in a cookie, keyed by the panel `id` (else its title, when that is
+   * text), unless `foldNoStore`. Ignored on a `collapsible` panel.
+   */
+  fold?: boolean | "open" | "closed";
+  /** Never remember this panel's fold: it starts in its default every visit. */
+  foldNoStore?: boolean;
   className?: string;
   id?: string;
+}
+
+/** The freshness slot's contents: a node as given, or the stamp and an Overdue word (v3.20). */
+export function renderFreshness(freshness: ReactNode | PanelFreshness): ReactNode {
+  if (!isFreshnessObject(freshness)) return freshness as ReactNode;
+  const stale = isStale(freshness);
+  return (
+    <span className="inline-flex flex-wrap items-baseline gap-2" data-stale={stale || undefined}>
+      <span>{freshnessText(freshness)}</span>
+      {stale && (
+        <span className="normal-case tracking-normal">
+          <Status tone="warning">Overdue</Status>
+        </span>
+      )}
+    </span>
+  );
 }
 
 /** `Panel reveal` (v3.18): the head toggle that shows and hides the body. */
@@ -139,10 +173,13 @@ export function Panel({
   open,
   onOpenChange,
   reveal,
+  fold,
+  foldNoStore = false,
   className = "",
   id,
 }: PanelProps) {
   const how = resolveHowCounted(howCounted);
+  const fresh = freshness ? renderFreshness(freshness) : null;
   if (collapsible || open !== undefined) {
     const opts = collapsible === true || !collapsible ? {} : collapsible;
     const controlled = open !== undefined;
@@ -175,8 +212,8 @@ export function Panel({
             </span>
             <span className="flex min-w-0 flex-wrap items-baseline gap-3">
               {status}
-              {freshness && (
-                <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-text-3">{freshness}</span>
+              {fresh && (
+                <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-text-3">{fresh}</span>
               )}
               <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-text-2 group-hover:text-accent">
                 <span className="group-open:hidden">Show</span>
@@ -209,25 +246,26 @@ export function Panel({
     );
   }
 
-  const hasHead = Boolean(title || status || freshness || how || actions || reveal);
+  const folds = fold !== undefined && fold !== false;
+  const hasHead = Boolean(title || status || freshness || how || actions || reveal || folds);
 
-  const inner = (
+  const headInner = (
     <>
-      {hasHead && (
-        <div className={HEAD} data-panel-head="">
-          {title && <h3 className={TITLE}>{title}</h3>}
-          {(status || freshness || how || actions || reveal) && (
-            <div className="ml-auto flex min-w-0 flex-wrap items-baseline justify-end gap-3" data-panel-head-right="">
-              {status}
-              {freshness && <span className={FRESHNESS}>{freshness}</span>}
-              {how?.kind === "link" && <HowCountedLink href={how.href} />}
-              {how?.kind === "content" && <HowCountedToggle label={how.label} />}
-              {actions}
-              {reveal && <RevealToggle label={reveal.label} openLabel={reveal.openLabel} />}
-            </div>
-          )}
+      {title && <h3 className={TITLE}>{title}</h3>}
+      {(status || freshness || how || actions || reveal) && (
+        <div className="ml-auto flex min-w-0 flex-wrap items-baseline justify-end gap-3" data-panel-head-right="">
+          {status}
+          {fresh && <span className={FRESHNESS}>{fresh}</span>}
+          {how?.kind === "link" && <HowCountedLink href={how.href} />}
+          {how?.kind === "content" && <HowCountedToggle label={how.label} />}
+          {actions}
+          {reveal && <RevealToggle label={reveal.label} openLabel={reveal.openLabel} />}
         </div>
       )}
+    </>
+  );
+  const rest = (
+    <>
       {how?.kind === "content" && <HowCountedRegion className={REGION}>{how.content}</HowCountedRegion>}
       {reveal ? (
         <RevealRegion>
@@ -236,6 +274,40 @@ export function Panel({
       ) : (
         <div className={flush ? "min-w-0" : "min-w-0 p-[var(--density-panel-pad)]"}>{children}</div>
       )}
+    </>
+  );
+
+  if (folds) {
+    const titleText = typeof title === "string" ? title : undefined;
+    const inner = (
+      <>
+        <FoldHead className={HEAD.replace("items-baseline", "items-center")} label={titleText ?? "panel"}>
+          {headInner}
+        </FoldHead>
+        <FoldRegion>{rest}</FoldRegion>
+      </>
+    );
+    return (
+      <FoldSection
+        id={id}
+        className={`${SURFACE} ${className}`}
+        storeKey={id ?? titleText}
+        defaultOpen={fold !== "closed"}
+        noStore={foldNoStore}
+      >
+        {withHowCounted(how, id, reveal ? withReveal(reveal, id, inner) : inner)}
+      </FoldSection>
+    );
+  }
+
+  const inner = (
+    <>
+      {hasHead && (
+        <div className={HEAD} data-panel-head="">
+          {headInner}
+        </div>
+      )}
+      {rest}
     </>
   );
 

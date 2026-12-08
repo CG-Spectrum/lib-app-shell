@@ -208,6 +208,9 @@ export function SubNav({
   }
   return (
     <nav
+      // Measured by PageWithRail and Drawer (v3.20), so the rail and the
+      // drawer sit under the header plus this bar without a hard-coded offset.
+      data-shell-chrome=""
       // Pinned beneath the sticky Header (its content row is 56px + 2px accent
       // border = 58px). If the Header's height ever changes, update this offset.
       className="sticky top-[58px] z-40 w-full bg-surface border-b border-border"

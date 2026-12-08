@@ -1,6 +1,8 @@
 /** @jsxRuntime automatic */
 import type { ReactNode } from "react";
 import { LedgerDetailGroup, LedgerDetailRow, LedgerDetailToggle } from "./Disclosure";
+import { HScroll } from "./HScroll";
+import { rowClickOpens, rowHasEditableCell } from "./ledger-open-logic";
 
 // The estate's table. Replaces 22 hand-built ones.
 //
@@ -157,6 +159,15 @@ export interface LedgerColumn<T, K extends string = string> {
    * own column.
    */
   note?: (row: T) => ReactNode;
+  /**
+   * This column's cell is an editable field (v3.20): an input, a select, a
+   * toggle the reader changes in place. A row with an editable cell opens its
+   * drawer or detail only from the opener (› or + / −), never from a click
+   * elsewhere on the row, because that click is usually aimed at the field.
+   * A function decides per row. The table does not draw the field: the
+   * column's `cell` does.
+   */
+  editable?: boolean | ((row: T) => boolean);
 }
 
 export interface LedgerRow {
@@ -195,6 +206,44 @@ export interface LedgerRow {
    * is `child`.
    */
   heading?: LedgerGroupHeading;
+  /**
+   * The row whose record is open in the page's Drawer (v3.20): an accent tint
+   * and a 2px rule inside the left edge, and `aria-expanded` on its opener.
+   * Set it from `useDrawer().isOpen(key)`, or pass `drawer.openKey` to the
+   * Ledger and it is set for you.
+   */
+  open?: boolean;
+  /**
+   * A subtotal row (v3.20): full ink, medium weight, a strong rule above. Its
+   * cells come from the columns like any row, so the caller shapes the row
+   * (the label in the naming column, figures in theirs). Several per table;
+   * `total` stays the one grand total in the foot. A subtotal is not a record:
+   * no opener, no detail, no row click, no hover.
+   */
+  subtotal?: boolean;
+}
+
+/**
+ * `Ledger drawer` (v3.20): a › opener column for rows that open a full record
+ * in the page's Drawer. Replaces `expand` and `detail` on the same table
+ * (they are ignored when this is set); `detail` stays for one-line
+ * expansions in place.
+ */
+export interface LedgerDrawer<T> {
+  /** The opener's accessible name: "Open the record for Aria Kowalski". */
+  label: (row: T) => string;
+  /**
+   * Called with the row from the opener, and from a click anywhere on a row
+   * that has no editable cell. Usually `(r) => drawer.toggle(r.key)`.
+   */
+  onOpen: (row: T) => void;
+  /** The open key (`useDrawer().openKey`): marks that row open with no `LedgerRow.open`. */
+  openKey?: string | null;
+  /**
+   * A row with nothing to open draws no opener and takes no row click.
+   * Default: every row except subtotals opens.
+   */
+  canOpen?: (row: T) => boolean;
 }
 
 /** `LedgerRow.heading` (v3.18). */
@@ -343,6 +392,20 @@ export interface LedgerProps<T extends LedgerRow, K extends string = string> {
   expand?: LedgerExpand<T>;
   /** Detail rows behind a + / − toggle, uncontrolled and server-renderable (v3.18). See LedgerDetail. */
   detail?: LedgerDetail<T>;
+  /** A › opener per row for the page's Drawer (v3.20). See LedgerDrawer. Needs a client caller. */
+  drawer?: LedgerDrawer<T>;
+  /**
+   * Cells wrap instead of truncating (v3.20), for a ledger in a narrow panel.
+   * Numeric and mono columns (times, ids, codes) stay on one line, so the
+   * number scan holds.
+   */
+  wrap?: boolean;
+  /**
+   * With `wide`: a second horizontal scrollbar ABOVE the table, kept in step
+   * with the one below (v3.20), so a long table can be scrolled sideways
+   * without first scrolling to its foot. Shown only while the table overflows.
+   */
+  topScrollbar?: boolean;
   className?: string;
 }
 
@@ -407,19 +470,26 @@ export function Ledger<T extends LedgerRow, K extends string = string>({
   loadingRows = 8,
   empty,
   wide = false,
-  expand: controlled,
+  expand: expandProp,
   detail: uncontrolled,
+  drawer,
+  wrap: wrapAll = false,
+  topScrollbar = false,
   className = "",
 }: LedgerProps<T, K>) {
   const groups = headerGroups(columns);
   const showEmpty = !loading && rows.length === 0;
+  // `drawer` (v3.20) takes the toggle column for its › opener; `expand` and
+  // `detail` are ignored beside it.
+  const controlled = drawer ? undefined : expandProp;
   // `detail` (v3.18) draws the same toggle column as `expand`, so the column
   // code below reads one flag. `expand` wins when both are set.
-  const detail = controlled ? undefined : uncontrolled;
+  const detail = drawer || controlled ? undefined : uncontrolled;
   const expand: { render: (row: T) => ReactNode } | undefined = controlled ?? detail;
   // The toggle column is not in `columns`, so every colSpan and every skeleton
   // row has to count it separately. One name for it, used everywhere.
-  const allColumns = columns.length + (expand ? 1 : 0);
+  const toggleCol = Boolean(expand || drawer);
+  const allColumns = columns.length + (toggleCol ? 1 : 0);
 
   // 🔴 WHICH COLUMN `wide` PINS.
   //
@@ -451,7 +521,7 @@ export function Ledger<T extends LedgerRow, K extends string = string>({
   const namedIndex = columns.findIndex(isRowHeader);
   const pinnedIndex = namedIndex === -1 ? 0 : namedIndex;
   const stickyLeft = (dataColumn: boolean) =>
-    dataColumn && expand ? EXPAND_COLUMN_WIDTH : 0;
+    dataColumn && toggleCol ? EXPAND_COLUMN_WIDTH : 0;
 
   // A table with a wrap column top-aligns every body cell, padded so a single
   // line still sits centred in the rung. Without one, nothing here applies.
@@ -464,17 +534,24 @@ export function Ledger<T extends LedgerRow, K extends string = string>({
   // ordinary padding; every later one takes 40px of air above it, and the row
   // above it drops its hairline so the heading's 2px rule is the only line.
   const firstHeading = rows.findIndex((r) => Boolean(r.heading));
-  const bodyRows: { key: string; hasPanel: boolean; rows: ReactNode[] }[] = loading
+  const bodyRows: { key: string; hasPanel: boolean; editable?: boolean; rows: ReactNode[] }[] = loading
     ? []
     : rows.map((row, index) => {
               const beforeHeading = Boolean(rows[index + 1]?.heading);
               // `render` decides whether this row has anything to open, so it
               // is called once and the result is reused by the panel. A row
               // that returns null gets an empty cell, not a dead button.
-              const panel = expand ? expand.render(row) : null;
+              // A subtotal (v3.20) is not a record: nothing opens from it.
+              const panel = expand && !row.subtotal ? expand.render(row) : null;
               const hasPanel = panel !== null && panel !== undefined && panel !== false;
               const open = Boolean(controlled && controlled.expanded.has(row.key));
               const panelId = detailPanelId(row.key);
+              const editable = rowHasEditableCell(columns, row);
+              // The drawer opener (v3.20): which rows open, which is open, and
+              // whether a click anywhere on the row opens it.
+              const opens = Boolean(drawer && !row.subtotal && (drawer.canOpen ? drawer.canOpen(row) : true));
+              const drawerOpen = Boolean(row.open || (drawer && drawer.openKey != null && drawer.openKey === row.key));
+              const rowOpens = opens && !editable;
 
               // ⛔ THE DATA ROW IS NOT RESTYLED WHEN IT OPENS. `selected`,
               // `marked` and `closed` are claims about the RECORD; "open" is a
@@ -486,9 +563,27 @@ export function Ledger<T extends LedgerRow, K extends string = string>({
                 key={row.key}
                 aria-selected={row.selected || undefined}
                 data-child={row.child || undefined}
+                data-row-key={drawer ? row.key : undefined}
+                data-open={drawerOpen || undefined}
+                data-subtotal={row.subtotal || undefined}
+                data-row-opens={rowOpens || (detail && hasPanel && !editable) || undefined}
+                onClick={
+                  rowOpens && drawer
+                    ? (e) => {
+                        const sel = typeof window !== "undefined" ? String(window.getSelection?.() ?? "") : "";
+                        if (rowClickOpens({ editable, target: e.target, selection: sel })) drawer.onOpen(row);
+                      }
+                    : undefined
+                }
                 style={{ height: "var(--density-row)" }}
                 className={[
                   beforeHeading ? "" : "border-b border-border",
+                  // v3.20 additions only add a class when they apply, so an
+                  // earlier call's markup is unchanged.
+                  ...[
+                    row.subtotal ? "border-t border-border-strong" : "",
+                    rowOpens || (detail && hasPanel && !editable) ? "cursor-pointer" : "",
+                  ].filter(Boolean),
                   row.closed ? "opacity-55" : "",
                   // 🔴 THE HOVER WASH DREW NOTHING IN LIGHT MODE. It was
                   // `rgba(233,230,223,0.04)` — #e9e6df is --color-text's DARK
@@ -505,10 +600,14 @@ export function Ledger<T extends LedgerRow, K extends string = string>({
                   // with the meaning, not a mix with the value.
                   row.selected
                     ? "bg-[var(--color-accent-tint)] shadow-[inset_3px_0_0_var(--color-accent-mark)]"
-                    : "hover:bg-surface-2",
+                    : drawerOpen
+                      ? "bg-[var(--color-accent-tint)] shadow-[inset_2px_0_0_var(--color-accent-mark)]"
+                      : row.subtotal
+                        ? ""
+                        : "hover:bg-surface-2",
                 ].join(" ")}
               >
-                {expand && (
+                {toggleCol && (
                   <td
                     style={{
                       width: EXPAND_COLUMN_WIDTH,
@@ -538,6 +637,19 @@ export function Ledger<T extends LedgerRow, K extends string = string>({
                     {hasPanel && detail && (
                       <LedgerDetailToggle label={detail.label ? detail.label(row) : expandLabel(columns, row)} />
                     )}
+                    {opens && drawer && (
+                      <button
+                        type="button"
+                        aria-expanded={drawerOpen}
+                        aria-haspopup="dialog"
+                        data-drawer-opener={row.key}
+                        onClick={() => drawer.onOpen(row)}
+                        className={`inline-flex h-full w-full cursor-pointer items-center justify-center border-0 bg-transparent p-0 font-mono text-[13px] font-medium hover:text-accent ${drawerOpen ? "text-text" : "text-text-3"}`}
+                      >
+                        <span aria-hidden>›</span>
+                        <span className="sr-only">{drawer.label(row)}</span>
+                      </button>
+                    )}
                   </td>
                 )}
                 {columns.map((c, i) => {
@@ -548,6 +660,8 @@ export function Ledger<T extends LedgerRow, K extends string = string>({
                   const asHeader = isRowHeader(c);
                   const Cell = asHeader ? "th" : "td";
                   const wrapCell = isWrapColumn(c);
+                  // `wrap` (v3.20): every prose cell wraps, uncapped; codes and numbers stay on one line.
+                  const wrapFree = wrapAll && !wrapCell && !isMonoColumn(c);
                   const step = asHeader || !c.heat ? 0 : heatStep(c.heat(row));
                   // A child row indents its first cell by one step past the
                   // cell's own 16px. Inline, so it beats px-4 without a
@@ -567,9 +681,12 @@ export function Ledger<T extends LedgerRow, K extends string = string>({
                       data-heat={step || undefined}
                       style={sticky || wraps || step || indent ? style : undefined}
                       className={[
-                        wrapCell
+                        wrapCell || wrapFree
                           ? "whitespace-normal break-words px-4 font-normal"
-                          : "overflow-hidden text-ellipsis whitespace-nowrap px-4 font-normal",
+                          : // v3.20: a max width, so the ellipsis fires in an
+                            // auto-layout table instead of the cell growing to
+                            // fit (a fixed-width column keeps its width).
+                            `overflow-hidden text-ellipsis whitespace-nowrap px-4 font-normal${c.width ? "" : " max-w-[var(--ledger-cell-max)]"}`,
                         wraps ? "align-top" : "",
                         isMonoColumn(c)
                           ? "font-mono text-[length:var(--density-data)] font-medium"
@@ -577,7 +694,8 @@ export function Ledger<T extends LedgerRow, K extends string = string>({
                         c.align === "right" ? "text-right" : "text-left",
                         // A heated figure sets in full ink: --color-text-2 is
                         // under 4.5:1 on the darkest step in dark.
-                        row.marked || step ? "text-text" : "text-text-2",
+                        row.marked || step || row.subtotal ? "text-text" : "text-text-2",
+                        ...(row.subtotal ? ["font-medium"] : []),
                         sticky ? "sticky z-10 bg-surface" : "",
                       ].join(" ")}
                     >
@@ -613,6 +731,7 @@ export function Ledger<T extends LedgerRow, K extends string = string>({
                 return {
                   key: row.key,
                   hasPanel,
+                  editable,
                   rows: hasPanel
                     ? [
                         ...lead,
@@ -660,13 +779,13 @@ export function Ledger<T extends LedgerRow, K extends string = string>({
             });
 
   return (
-    <div className={wide ? "min-w-0 overflow-x-auto" : "min-w-0"}>
+    <LedgerScroll wide={wide} topScrollbar={topScrollbar}>
       <table className={`w-full border-collapse tabular-nums ${className}`}>
         {caption && <caption className="sr-only">{caption}</caption>}
         <thead>
           {groups && (
             <tr>
-              {expand && (
+              {toggleCol && (
                 <th
                   aria-hidden
                   style={{ width: EXPAND_COLUMN_WIDTH }}
@@ -690,7 +809,7 @@ export function Ledger<T extends LedgerRow, K extends string = string>({
             </tr>
           )}
           <tr>
-            {expand && (
+            {toggleCol && (
               <th
                 scope="col"
                 style={{
@@ -759,7 +878,7 @@ export function Ledger<T extends LedgerRow, K extends string = string>({
                     not data arriving, and a bar there would promise a control
                     that may never be drawn (a row whose panel is null has no
                     toggle). */}
-                {expand && (
+                {toggleCol && (
                   <td
                     className="border-b border-border"
                     style={{ width: EXPAND_COLUMN_WIDTH }}
@@ -801,6 +920,8 @@ export function Ledger<T extends LedgerRow, K extends string = string>({
                 key={g.key}
                 regionId={detailPanelId(g.key)}
                 defaultOpen={Boolean(detail.defaultOpen?.has(g.key))}
+                openKey={g.key}
+                rowClick={!g.editable}
               >
                 {g.rows}
               </LedgerDetailGroup>
@@ -816,7 +937,7 @@ export function Ledger<T extends LedgerRow, K extends string = string>({
               {/* The total is not a record, so it has no toggle — but it still
                   needs the cell, or every figure in the foot shifts one column
                   left of the column it totals. */}
-              {expand && (
+              {toggleCol && (
                 <td
                   style={{
                     width: EXPAND_COLUMN_WIDTH,
@@ -855,8 +976,16 @@ export function Ledger<T extends LedgerRow, K extends string = string>({
           </tfoot>
         )}
       </table>
-    </div>
+    </LedgerScroll>
   );
+}
+
+// The table's box. `wide` scrolls inside the panel; `topScrollbar` (v3.20)
+// adds the mirrored bar above it, a small client island. Without either the
+// markup is the one every earlier version rendered.
+function LedgerScroll({ wide, topScrollbar, children }: { wide: boolean; topScrollbar: boolean; children: ReactNode }) {
+  if (wide && topScrollbar) return <HScroll>{children}</HScroll>;
+  return <div className={wide ? "min-w-0 overflow-x-auto" : "min-w-0"}>{children}</div>;
 }
 
 /**

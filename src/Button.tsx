@@ -1,6 +1,7 @@
 /** @jsxRuntime automatic */
 import type { AnchorHTMLAttributes, ButtonHTMLAttributes, ElementType, ReactNode } from "react";
 import { buttonClassName, type ButtonVariant } from "./button-logic";
+import { ConfirmButton, type ButtonConfirm } from "./ConfirmButton";
 
 // The standard's button, as a part. surface-app-layer.md "Buttons".
 //
@@ -49,6 +50,13 @@ type AsButton = Common &
      *  itself, in both states. Only on `secondary` and `ghost`. A filter chip
      *  is not this; chips belong to the Filters part. */
     pressed?: boolean;
+    /**
+     * A confirm step for a destructive action (v3.20): the first click shows
+     * `title`, `body` and the `verb` button under this one; only the verb runs
+     * `onClick` (or submits, for `type="submit"`). Two clicks, never a browser
+     * dialog. Pair with `variant="danger"`.
+     */
+    confirm?: ButtonConfirm;
   };
 
 type AsLink = Common &
@@ -86,7 +94,14 @@ export function Button(props: ButtonProps) {
     );
   }
 
-  const { type = "button", pressed: _p, variant: _v, size: _s, className: _c, children: _ch, ...rest } = props;
+  const { type = "button", pressed: _p, variant: _v, size: _s, className: _c, children: _ch, confirm, ...rest } = props;
+  if (confirm) {
+    return (
+      <ConfirmButton {...rest} type={type} confirm={confirm} variant={variant} className={cls}>
+        {children}
+      </ConfirmButton>
+    );
+  }
   // `type="button"` by default: a button inside a form must not submit the
   // form by accident. Submission is explicit.
   return (

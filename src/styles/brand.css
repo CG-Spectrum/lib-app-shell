@@ -451,6 +451,13 @@
      the cap here would have pushed its content out from under its own
      backgrounds. Those now resolve the token. */
   --content-max: 1920px;
+
+  /* v3.20: the widest a one-line Ledger cell grows before its ellipsis
+     fires. In an auto-layout table a nowrap cell otherwise widens to fit its
+     longest value and never truncates, which is why Leadership's Targets
+     carried a local max-w-[56ch]. 320px is the 2027 kit's value. A column
+     with its own `width` keeps that width instead. */
+  --ledger-cell-max: 320px;
 }
 
 /* Font stacks. --font-display / --font-body are the next/font variables set on

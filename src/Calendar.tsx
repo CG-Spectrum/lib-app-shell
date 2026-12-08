@@ -9,8 +9,11 @@ import {
   layoutEvents,
   monthGrid,
   weekdayLabels,
+  calendarLineClass,
   type CalendarEvent,
+  type CalendarLine,
 } from "./calendar-logic";
+import type { ReactNode } from "react";
 import { Status, type StatusTone } from "./Status";
 
 // The week view. Overlaps take lanes, out-of-hours is banded, one day may be
@@ -144,8 +147,14 @@ export function Calendar({
                       onClick={onSelect ? () => onSelect(e.key) : undefined}
                       aria-pressed={e.selected || undefined}
                       className={[
-                        "absolute overflow-hidden border-l-[3px] bg-surface px-2 py-1 text-left text-[length:var(--density-body)]",
-                        e.selected ? "border-l-[var(--color-accent-mark)]" : "border-l-border-strong",
+                        e.line
+                          ? `absolute overflow-hidden ${calendarLineClass(e.line)} bg-surface px-2 py-1 text-left text-[length:var(--density-body)]`
+                          : "absolute overflow-hidden border-l-[3px] bg-surface px-2 py-1 text-left text-[length:var(--density-body)]",
+                        e.selected
+                          ? "border-l-[var(--color-accent-mark)]"
+                          : e.line
+                            ? lineColor(e.line)
+                            : "border-l-border-strong",
                         e.cancelled ? "text-text-3 line-through" : "text-text",
                       ].join(" ")}
                       style={{
@@ -180,6 +189,29 @@ export function Calendar({
 
 export { DAY_START_MIN, DAY_END_MIN };
 
+// A line style is a shape, so it needs more ink than the hairline token to
+// read: --color-text-2 for every kind, --color-text-3 for the hairline, which
+// is the quiet one by design.
+function lineColor(line: CalendarLine): string {
+  return line === "hairline" ? "border-l-text-3" : "border-l-text-2";
+}
+
+/**
+ * The kind word with its line beside it (v3.20), for a kind cell in a Ledger
+ * or a legend: the same left rule the calendar block takes, then the word.
+ * Never the line alone: the word is the first channel.
+ */
+export function KindLine({ line, children }: { line: CalendarLine; children: ReactNode }) {
+  return (
+    <span
+      data-kind-line={line}
+      className={`inline-block ${calendarLineClass(line)} ${lineColor(line)} pl-2 leading-[1.3]`}
+    >
+      {children}
+    </span>
+  );
+}
+
 /** An event on a month grid: a date, not a time slot. */
 export interface CalendarMonthEvent {
   key: string;
@@ -192,6 +224,8 @@ export interface CalendarMonthEvent {
   status?: { tone: StatusTone; label: string };
   cancelled?: boolean;
   selected?: boolean;
+  /** The kind's line style on the left rule (v3.20). See `kindLine`. */
+  line?: CalendarLine;
 }
 
 export interface CalendarMonthProps {
@@ -282,8 +316,14 @@ export function CalendarMonth({
                   onClick={onSelect ? () => onSelect(e.key) : undefined}
                   aria-pressed={e.selected || undefined}
                   className={[
-                    "mt-1 block w-full min-w-0 overflow-hidden border-l-[3px] bg-surface-2 px-2 py-1 text-left text-[12px]",
-                    e.selected ? "border-l-[var(--color-accent-mark)]" : "border-l-border-strong",
+                    e.line
+                      ? `mt-1 block w-full min-w-0 overflow-hidden ${calendarLineClass(e.line)} bg-surface-2 px-2 py-1 text-left text-[12px]`
+                      : "mt-1 block w-full min-w-0 overflow-hidden border-l-[3px] bg-surface-2 px-2 py-1 text-left text-[12px]",
+                    e.selected
+                      ? "border-l-[var(--color-accent-mark)]"
+                      : e.line
+                        ? lineColor(e.line)
+                        : "border-l-border-strong",
                     e.cancelled ? "text-text-3 line-through" : "text-text",
                   ].join(" ")}
                 >

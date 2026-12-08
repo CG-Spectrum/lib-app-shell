@@ -686,10 +686,57 @@ const RULES = [
     msg: "A \"How it's counted\" panel at the foot of the page. Methodology belongs in the panel head disclosure: pass howCounted={{ content: <>...</> }} to the Panel, ChartPanel or Section it explains (v3.17), and drop this panel and the anchor links into it. Collapsed by default, opens under the head, prints expanded, and #<panel id>-how deep-links it open. If this page is genuinely about method, add the pragma.",
   },
   {
+    id: "filters-off-rail",
+    tier: "advisory",
+    packageExempt: true,
+    /* ── Page filters outside the rail ────────────────────────────────────
+       v3.20 (owner direction 7 Dec 2026): filters that narrow a PAGE sit in
+       the sticky left rail, `<PageWithRail rail={<Filters layout="rail" />}>`,
+       so they stay in reach while the page scrolls; filters that narrow ONE
+       panel sit in that panel's head (`Panel actions`). A Filters bar on the
+       floor above the panels is neither.
+       ⚖️ FILE-LEVEL, BY CONVENTION, like ledger-off-panel: a line regex cannot
+       see a parent, so a `<Filters` is reported when its file shows no rail
+       (`<PageWithRail`, `layout="rail"`, a `rail={` prop) and does not pass it
+       to a panel head (`actions={<Filters`). A component whose parent puts it
+       in the rail takes the pragma and names the parent.
+       ⚖️ ADVISORY, so no app fails CI mid-migration. */
+    re: /<Filters\b/g,
+    unlessFile: /<PageWithRail\b|\blayout=\{?\s*["'`]rail["'`]|\brail=\{|\bactions=\{\s*(?:<>\s*)?<Filters\b/,
+    msg: "A Filters bar outside the rail and outside a panel head. Page filters go in the sticky left rail: <PageWithRail rail={<Filters layout=\"rail\" ... />} count=\"...\">{main}</PageWithRail> from @cgsi/app-shell (v3.20). Filters for one panel go in that panel's head: <Panel actions={<Filters ... />}>. If a parent component puts this one in the rail, add the pragma and name the parent.",
+  },
+  {
+    id: "rebuilt-drawer",
+    tier: "advisory",
+    packageExempt: true,
+    /* ── A record drawer built by hand ────────────────────────────────────
+       Until v3.20 the package shipped only `.drawer*` CSS classes, so every
+       app wired its own open state, Esc, focus and URL, and most did none of
+       the last three. `Drawer` + `useDrawer` carry all of it: one per page,
+       from the right, ?open=<key> so a record is linkable, Esc, focus in and
+       back, ↑ / ↓ through the list with "n of N", and the wide record variant.
+       Reported on the shipped class names in a className. ADVISORY. */
+    re: /\bclassName=\{?\s*["'`][^"'`\n]*(?<![\w-])drawer(?:-overlay|-header|-body|-close)?(?![\w-])/g,
+    msg: "A drawer built by hand on the .drawer classes. Use the part from @cgsi/app-shell (v3.20): const drawer = useDrawer({ keys }) and <Drawer state={drawer} eyebrow=\"...\" title=\"...\" size=\"narrow|wide\">. It keeps the open record in ?open=, closes on Esc, moves focus in and back, steps ↑ / ↓ through the list, and marks the opened row via Ledger drawer={{ label, onOpen, openKey }}.",
+  },
+  {
+    id: "browser-confirm",
+    tier: "advisory",
+    packageExempt: true,
+    /* ── A browser dialog for a destructive action ───────────────────────
+       v3.20: `Button confirm={{ title, body, verb }}` is the confirm step,
+       two clicks in the page, the verb on the button. window.confirm blocks
+       the page, reads "OK / Cancel" instead of the verb, cannot carry what
+       the action does, and some browsers let a reader silence it for good.
+       ADVISORY. A member call (`foo.confirm(`) is not reported. */
+    re: /(?<![\w.$])(?:window\.)?confirm\s*\(/g,
+    msg: "window.confirm for an action. Use the confirm step on the part: <Button variant=\"danger\" confirm={{ title: \"Archive this record?\", body: \"...\", verb: \"Archive\" }} onClick={...}> from @cgsi/app-shell (v3.20). Two clicks in the page, the verb on the button, no browser dialog.",
+  },
+  {
     id: "rebuilt-part",
     tier: "advisory",
     packageExempt: true,
-    re: /\b(?:function|const)\s+(?:Ledger|Panel|Kpi|KPI|Status|StatusBadge|Badge|Notice|FilterBar|SegmentedControl|Segmented|RecordCard|Breadcrumb|Button|PrimaryButton|SecondaryButton|DangerButton|IconButton|GhostButton)\b/g,
+    re: /\b(?:function|const)\s+(?:Ledger|Panel|Kpi|KPI|Status|StatusBadge|Badge|Notice|FilterBar|SegmentedControl|Segmented|RecordCard|Breadcrumb|Button|PrimaryButton|SecondaryButton|DangerButton|IconButton|GhostButton|Drawer|PageHead|PageWithRail|FilterRail)\b/g,
     msg: "Rebuilt part. Hard rule 2: import it from @cgsi/app-shell rather than redefining it locally. A local Badge is usually also a shape the brand does not have — status is a glyph plus a word, never a pill and never a filled badge.",
   },
   {

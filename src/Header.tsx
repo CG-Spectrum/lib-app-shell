@@ -56,7 +56,7 @@ export function Header({
   // only the colour was wrong.
   const admin = adminEntryFor(user.apps);
   return (
-    <header className="sticky top-0 z-50 bg-surface/85 backdrop-blur border-b-2 border-border-strong">
+    <header data-shell-chrome="" className="sticky top-0 z-50 bg-surface/85 backdrop-blur border-b-2 border-border-strong">
       <div className="w-full px-6 py-3 flex items-center gap-3">
         <AppLauncher catalog={APPS} userApps={user.apps} currentApp={currentApp} />
         <img src="/cgspectrum-icon.png" alt="CG Spectrum" width={32} height={32} className="" />

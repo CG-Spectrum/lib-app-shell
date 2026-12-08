@@ -1,6 +1,7 @@
 /** @jsxRuntime automatic */
 "use client";
 import { useState } from "react";
+import type { PanelFreshness } from "./freshness-logic";
 import { Panel } from "./Panel";
 import { Segmented } from "./Filters";
 import type { ReactNode } from "react";
@@ -27,7 +28,8 @@ export interface ChartPanelProps extends Omit<ChartProps, "className"> {
   /** The panel's state, first on the right of the head (v3.19): a `<Status>`. */
   status?: ReactNode;
   /** "Updated 11:30 · HubSpot". Name the source. */
-  freshness?: string;
+  /** A string, or `{ at, staleAfter, source }` for the stamp and Overdue (v3.20). */
+  freshness?: string | PanelFreshness;
   /**
    * "How it's counted", in the panel head. `{ content, label?, defaultOpen? }`
    * (v3.17, the default pattern) opens the method under the head; see Panel.

@@ -18,6 +18,7 @@ import {
   type RangePreset,
 } from "./filters-logic";
 import { Button } from "./Button";
+import { NONE, nextRailSelection, railAllOn, railMoreSplit, railOptionOn } from "./rail-logic";
 
 // The filter bar, and the segmented control that shares its box.
 //
@@ -88,6 +89,16 @@ export interface FiltersProps {
   dimensions: AnyFilterDimension[];
   onChange: (key: string, selected: string[]) => void;
   onReset?: () => void;
+  /**
+   * `"bar"` (default): the filter bar, a fixed label column with options to
+   * the right. `"rail"` (v3.20): for `PageWithRail`. The label sits above its
+   * options, one option per line with its count right-aligned, and the
+   * summary and Reset sit at the foot on a rule. In the rail a `multi` row
+   * always keeps its chips (never a select, which loses the live toggle):
+   * All lights only while every option is on and toggles them all, and a row
+   * over eight options shows six with the rest behind "+ n more".
+   */
+  layout?: "bar" | "rail";
   className?: string;
 }
 
@@ -100,12 +111,42 @@ function activeOf(d: AnyFilterDimension): ActiveDimension {
     return { label: d.label, selected: q ? [`"${q}"`] : [] };
   }
   const o = d as FilterDimension;
+  // A rail multi row turned all the way off (v3.20) narrows to nothing.
+  if (o.selected.includes(NONE)) return { label: o.label, selected: ["None"] };
   return { label: o.label, selected: o.options.filter((x) => o.selected.includes(x.value)).map((x) => x.label) };
 }
 
-export function Filters({ dimensions, onChange, onReset, className = "" }: FiltersProps) {
+export function Filters({ dimensions, onChange, onReset, layout = "bar", className = "" }: FiltersProps) {
   const active: ActiveDimension[] = dimensions.map(activeOf);
   const summary = filterSummary(active);
+
+  if (layout === "rail") {
+    return (
+      <div className={`min-w-0 ${className}`} data-filters-layout="rail">
+        <div className="flex flex-col gap-4">
+          {dimensions.map((d) =>
+            "kind" in d && d.kind === "range" ? (
+              <RailRow key={d.key} label={d.label}>
+                <RangePicker {...d} block />
+              </RailRow>
+            ) : "kind" in d && d.kind === "search" ? (
+              <RailSearchRow key={d.key} dimension={d} />
+            ) : (
+              <RailOptionRow key={d.key} dimension={d as FilterDimension} onChange={onChange} />
+            ),
+          )}
+        </div>
+        <div className="mt-4 flex flex-wrap items-baseline gap-3 border-t border-border pt-3 text-[13px] leading-[1.5] text-text-3" data-filters-foot="">
+          <span className="min-w-0">{summary ?? "Nothing filtered"}</span>
+          {onReset && hasActiveFilters(active) && (
+            <button type="button" onClick={onReset} className="text-accent hover:underline">
+              Reset
+            </button>
+          )}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className={`min-w-0 ${className}`}>
@@ -203,6 +244,121 @@ function FilterRow({
   );
 }
 
+// ── Rail rows (v3.20) ───────────────────────────────────────────────────────
+
+const RAIL_LABEL = "font-mono text-[10px] uppercase tracking-[0.14em] text-text-3";
+
+function RailRow({ label, htmlFor, children }: { label: string; htmlFor?: string; children: ReactNode }) {
+  return (
+    <div className="flex min-w-0 flex-col gap-2" data-rail-row="">
+      {htmlFor ? (
+        <label htmlFor={htmlFor} className={RAIL_LABEL}>
+          {label}
+        </label>
+      ) : (
+        <span className={RAIL_LABEL}>{label}</span>
+      )}
+      {children}
+    </div>
+  );
+}
+
+function RailSearchRow({ dimension }: { dimension: FilterSearchDimension }) {
+  const id = useId();
+  return (
+    <RailRow label={dimension.label} htmlFor={id}>
+      <input
+        id={id}
+        type="search"
+        value={dimension.value}
+        placeholder={dimension.placeholder}
+        onChange={(e) => dimension.onChange(e.target.value)}
+        className={`${FIELD_BOX} w-full placeholder:text-text-3`}
+      />
+    </RailRow>
+  );
+}
+
+function RailOptionRow({
+  dimension,
+  onChange,
+}: {
+  dimension: FilterDimension;
+  onChange: (key: string, selected: string[]) => void;
+}) {
+  const { key, label, options, selected, multi = false } = dimension;
+  const values = options.filter((o) => o.count !== 0).map((o) => o.value);
+  const { shown, more } = railMoreSplit(options);
+  // A row whose hidden options hold a selection starts expanded, so a live
+  // filter is never out of sight.
+  const hiddenSelected = more.some((o) => selected.includes(o.value));
+  const [expanded, setExpanded] = useState(hiddenSelected);
+
+  // A single-pick row over six options keeps the bar's select (a select loses
+  // nothing for a single pick); a multi row never does.
+  if (!multi && shouldCollapse(options.length)) {
+    return (
+      <RailRow label={label}>
+        <select
+          aria-label={label}
+          value={selected[0] ?? ALL}
+          onChange={(e) => onChange(key, e.target.value === ALL ? [] : [e.target.value])}
+          className={`${FIELD_BOX} w-full`}
+        >
+          <option value={ALL}>All</option>
+          {options.map((o) => (
+            <option key={o.value} value={o.value} disabled={o.count === 0}>
+              {o.label}
+              {o.count !== undefined ? ` (${o.count})` : ""}
+            </option>
+          ))}
+        </select>
+      </RailRow>
+    );
+  }
+
+  const on = (v: string) => (multi ? railOptionOn(selected, v) : selected.includes(v));
+  const allOn = multi ? railAllOn(selected, values) : isAllSelected(selected);
+  const chip = (o: FilterOption) => (
+    <FilterChip
+      key={o.value}
+      block
+      label={o.label}
+      count={o.count}
+      selected={o.count !== 0 && on(o.value)}
+      disabled={o.count === 0}
+      onClick={() =>
+        onChange(key, multi ? nextRailSelection(selected, o.value, values) : nextSelection(selected, o.value, false))
+      }
+    />
+  );
+
+  return (
+    <RailRow label={label}>
+      <div role="group" aria-label={label} className="flex min-w-0 flex-col gap-[2px]">
+        <FilterChip
+          block
+          label="All"
+          selected={allOn}
+          onClick={() => onChange(key, multi ? nextRailSelection(selected, "all", values) : [])}
+        />
+        {shown.map(chip)}
+        {expanded && more.map(chip)}
+        {more.length > 0 && (
+          <button
+            type="button"
+            aria-expanded={expanded}
+            onClick={() => setExpanded((x) => !x)}
+            className="self-start py-1 text-left font-mono text-[11px] tracking-[0.06em] text-accent hover:underline"
+          >
+            {expanded ? "Show fewer" : `+ ${more.length} more`}
+          </button>
+        )}
+      </div>
+    </RailRow>
+  );
+}
+
 /** The fixed 110px label column every row shares, so rows align across apps. */
 function RowLabel({ children, htmlFor }: { children: ReactNode; htmlFor?: string }) {
   const cls = "shrink-0 pt-[7px] font-mono text-[10px] uppercase tracking-[0.14em] text-text-3";
@@ -258,6 +414,8 @@ export interface RangePickerProps {
   max?: string;
   /** Render with the picker open. For a static render or a story. */
   defaultOpen?: boolean;
+  /** Fill the width of its container (the filter rail, v3.20). */
+  block?: boolean;
 }
 
 /**
@@ -279,6 +437,7 @@ export function RangePicker({
   min,
   max,
   defaultOpen = false,
+  block = false,
 }: RangePickerProps) {
   const [open, setOpen] = useState(defaultOpen);
   const [from, setFrom] = useState(value?.from ?? "");
@@ -323,7 +482,7 @@ export function RangePicker({
         aria-expanded={open}
         aria-controls={panelId}
         onClick={() => setOpen((o) => !o)}
-        className={`${FIELD_BOX} inline-flex items-center gap-2 font-mono text-[11px] tabular-nums hover:border-border-strong`}
+        className={`${FIELD_BOX} ${block ? "flex w-full justify-between" : "inline-flex"} items-center gap-2 font-mono text-[11px] tabular-nums hover:border-border-strong`}
       >
         <span className="truncate">{formatRange(value, presets)}</span>
         <span aria-hidden className="text-text-3">
@@ -419,12 +578,15 @@ function FilterChip({
   count,
   selected,
   disabled = false,
+  block = false,
   onClick,
 }: {
   label: string;
   count?: number;
   selected: boolean;
   disabled?: boolean;
+  /** One chip per line in the rail (v3.20): full width, label left, count right, wraps. */
+  block?: boolean;
   onClick: () => void;
 }) {
   return (
@@ -435,8 +597,10 @@ function FilterChip({
       onClick={onClick}
       className={[
         // Square, 30px (26 compact), the same box as the segmented control.
-        "inline-flex h-[30px] items-center gap-1 whitespace-nowrap border px-2 text-[length:var(--density-body)] transition-colors",
-        "[html[data-density='compact']_&]:h-[26px]",
+        block
+          ? "flex min-h-[30px] w-full items-center justify-between gap-2 border px-2 py-[6px] text-left leading-[1.3] text-[length:var(--density-body)] transition-colors"
+          : "inline-flex h-[30px] items-center gap-1 whitespace-nowrap border px-2 text-[length:var(--density-body)] transition-colors",
+        block ? "" : "[html[data-density='compact']_&]:h-[26px]",
         selected
           // cgsi-adherence-allow: accent-as-paint-class — boundary: the selected chip's 1px edge; the bright mark is 1.9:1 on white, Ink Green clears 3:1
           ? "border-accent bg-[var(--color-accent-tint)] text-text"
