@@ -2,7 +2,7 @@
 import type { ReactNode } from "react";
 import { HowCountedRegion, HowCountedToggle } from "./HowCounted";
 import { resolveHowCounted, type HowCountedProp } from "./how-counted-logic";
-import { withHowCounted } from "./Panel";
+import { HowCountedLink, withHowCounted } from "./Panel";
 
 // A heading over a group of panels (v3.16): "Reddit answers · last 28 days",
 // "Is it working? · three layers, fastest first". One heading, an optional
@@ -24,6 +24,9 @@ import { withHowCounted } from "./Panel";
 // panels inside need not repeat it. With `howCounted={{ content }}` (v3.17)
 // the region opens under the head and the lede, above the panels.
 //
+// ⚖️ THE HEAD ORDER IS THE PANEL'S (v3.19): title alone on the left; on the
+// right the status, the freshness, "+ How it's counted", then the actions.
+//
 // Spacing is the standard's steps: 24px above a section that follows another,
 // 12px between the head and what it groups, 12px under a lede.
 
@@ -34,6 +37,8 @@ export interface SectionProps {
   heading?: "label" | "title";
   /** One or two sentences on what the group answers. Body face, --color-text-2. Not methodology. */
   lede?: ReactNode;
+  /** The group's state, first on the right of the head (v3.19): a `<Status>`. */
+  status?: ReactNode;
   /** Freshness for the whole group, mono label: "Last 28 days", "Updated 11:30 · HubSpot". */
   freshness?: ReactNode;
   /**
@@ -55,6 +60,7 @@ export function Section({
   title,
   heading = "label",
   lede,
+  status,
   freshness,
   howCounted,
   actions,
@@ -63,7 +69,7 @@ export function Section({
   className = "",
 }: SectionProps) {
   const how = resolveHowCounted(howCounted);
-  const right = Boolean(freshness || how || actions);
+  const right = Boolean(status || freshness || how || actions);
   const inner = (
     <>
       <div className="mb-3 flex min-w-0 flex-wrap items-baseline gap-3">
@@ -77,18 +83,12 @@ export function Section({
           {title}
         </h2>
         {right && (
-          <div className="ml-auto flex min-w-0 flex-wrap items-baseline gap-3">
+          <div className="ml-auto flex min-w-0 flex-wrap items-baseline justify-end gap-3">
+            {status}
             {freshness && (
               <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-text-3">{freshness}</span>
             )}
-            {how?.kind === "link" && (
-              <a
-                href={how.href}
-                className="font-mono text-[10px] uppercase tracking-[0.14em] text-text-3 underline underline-offset-2 hover:text-accent"
-              >
-                How it&apos;s counted
-              </a>
-            )}
+            {how?.kind === "link" && <HowCountedLink href={how.href} />}
             {how?.kind === "content" && <HowCountedToggle label={how.label} />}
             {actions}
           </div>

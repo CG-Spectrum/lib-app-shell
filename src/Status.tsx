@@ -47,6 +47,29 @@ const TONE_BORDER: Record<StatusTone, string> = {
   neutral: "border-border-strong",
 };
 
+// ⚖️ THE CHIP (v3.19). error, warning and info sit in a light tint of their
+// own hue, square, small padding, with the glyph INSIDE the chip: those three
+// are the states a reader has to act on, and on a dark panel a coloured word
+// alone read flat. The tint is the fourth channel, after the glyph, the word
+// and the hue, so it is allowed to be faint: 8% of the tone, the alpha that
+// keeps every tone at 4.5:1 or better as 11px text on both surfaces in both
+// themes (bad on dark surface-2 is the tightest, at 4.6:1). success and
+// neutral take no chip: they are the resting states, and a page of tinted
+// "On target" words would spend the chip on the states nobody acts on.
+// ⛔ Not a pill, not a filled badge: no radius, no border, text stays in the hue.
+const TONE_CHIP: Record<StatusTone, string> = {
+  success: "",
+  warning: "bg-warn-chip px-[6px] py-[2px]",
+  error: "bg-bad-chip px-[6px] py-[2px]",
+  info: "bg-info-chip px-[6px] py-[2px]",
+  neutral: "",
+};
+
+/** The chip classes a tone takes (v3.19). Empty for success and neutral. Internal: for tests. */
+export function statusChipClass(tone: StatusTone): string {
+  return TONE_CHIP[tone];
+}
+
 export interface StatusProps {
   tone: StatusTone;
   /**
@@ -69,7 +92,7 @@ export interface StatusProps {
 export function Status({ tone, children, uncertain = false, className = "" }: StatusProps) {
   return (
     <span
-      className={`inline-flex items-baseline gap-1 whitespace-nowrap ${TONE_TEXT[tone]} ${className}`}
+      className={`inline-flex items-baseline gap-1 whitespace-nowrap ${TONE_TEXT[tone]}${TONE_CHIP[tone] ? ` ${TONE_CHIP[tone]}` : ""} ${className}`}
       data-uncertain={uncertain || undefined}
       title={uncertain ? "Uncertain: the interval crosses a band edge" : undefined}
     >

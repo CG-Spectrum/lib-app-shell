@@ -65,6 +65,19 @@ is the whole surface — no app repo holds a brand value of its own.
 
 ## Changelog
 
+### 3.19.0 (minor)
+
+First slice of the 3.19 scope: status chips, one panel-head order, ledger group headings that read as sections, dark-theme separation, and two bar fixes. Light theme renders as before except where noted (the status chips and the bar track). No consumer code changes are needed: every new prop defaults so current calls render the new layout. FilterRail, Drawer, the Ledger opener, PageHead, calendar line styles, `Ledger wrap` and the truncate fix remain for later 3.19.x / 3.20. Tests in `src/v319.test.tsx`.
+
+- **Status chips.** `Status` error, warning and info sit in a light tint of their own tone (`--color-bad-chip`, `--color-warn-chip`, `--color-info-chip`: 8% of the tone through `color-mix`), square, 2px × 6px padding, glyph kept inside with the word. Success and neutral are unchanged. 8% is the most that keeps every tone at 4.5:1 as 11px text on both surfaces in both themes.
+- **Panel head order** (owner ruling 8 Dec 2026). `Panel`, `ChartPanel` and `Section`: the title sits alone on the left; on the right, in order, the status, the freshness, the "+ How it's counted" toggle, then the actions and the reveal toggle. New optional `status?: ReactNode` prop on all three. The toggle is a quiet text button with the +/− glyph before the words (no underline); the method still opens directly under the head. The deprecated href form of `howCounted` keeps its look and moves to the right with it. The right group right-aligns when it wraps.
+- **Ledger group headings read as sections** (owner ask 8 Dec 2026). The heading is the display face at 16px semibold in full ink (the count stays mono caps 10px), on a 2px rule; every heading but the first takes 40px of air above it, and the row above it (or its open detail row) drops its hairline. `LedgerDetailRow` takes an optional `beforeGroup`.
+- **Dark-theme separation, by token** (owner ask 8 Dec 2026). `--color-text-3` lifts to `#a19f98` in dark (light keeps `#5b6160`). Panels and KPI tiles carry a 1px `--color-edge` (`#263030`), drawn as an inset outline so nothing changes size. KPI tiles sit on `--color-tile` and Ledger header rows on `--color-ledger-head` (`--color-ledger-head-pinned` under a `wide` ledger's pinned cell), all `--color-surface-2` in dark. Light sets the edge and header band transparent and the tile to the panel white. Panel heads already carried a rule under them, so that part needed no change. No new hues.
+- **Kpi target bar is grey in every state.** Below target no longer turns the fill red, so hue is not the only channel: the bar shows the distance to the target tick, and the signed "−n to target" line says it is below.
+- **Bar track reads on any ground.** `LedgerBar` and the Kpi target bar use a new `--color-track` (the text ink at 12% through `color-mix`) in place of `--color-surface-3`, which is the `Callout`'s own ground, so a bar inside a Callout lost its track and the target tick floated. The track now steps off whatever it sits on: lighter in dark, darker in light.
+- Apps that worked around the last two locally can drop those overrides once they take 3.19.0.
+- Snapshots in `src/backcompat.test.tsx` updated for the markup that changed on purpose: the chip classes on three tones, the panel edge, the head's new structure (`data-panel-head`, `data-panel-head-right`, the href link moving right), and the ledger header band.
+
 ### 3.18.1 (patch)
 
 - **Page width cap back to 1920px.** `--content-max` returns from 1680px (3.15.0) to 1920px, the value every app on 3.13 or older still uses, so the apps that bumped (marketing, leadership) stop reading narrower than the rest of the estate. Owner direction, 7 Dec 2026. Header and tab bar unchanged (full width). Pinned in `src/brand-tokens.test.ts`.

@@ -24,6 +24,8 @@ import { bandList } from "./chart-logic";
 export interface ChartPanelProps extends Omit<ChartProps, "className"> {
   /** Panel title. The chart's own `title` stays the accessible name. */
   heading?: string;
+  /** The panel's state, first on the right of the head (v3.19): a `<Status>`. */
+  status?: ReactNode;
   /** "Updated 11:30 · HubSpot". Name the source. */
   freshness?: string;
   /**
@@ -49,6 +51,7 @@ export interface ChartPanelProps extends Omit<ChartProps, "className"> {
 
 export function ChartPanel({
   heading,
+  status,
   freshness,
   howCounted,
   defaultView = "chart",
@@ -62,6 +65,7 @@ export function ChartPanel({
   return (
     <Panel
       title={heading ?? chart.title}
+      status={status}
       freshness={freshness}
       howCounted={howCounted}
       className={className}

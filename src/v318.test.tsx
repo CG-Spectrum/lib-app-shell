@@ -170,9 +170,10 @@ describe("Input, Select, Textarea", () => {
 // ── 2. LedgerBar ────────────────────────────────────────────────────────────
 
 describe("LedgerBar target tick and dashed comparator", () => {
-  it("an existing call renders exactly as in 3.17", () => {
+  // v3.19: the track moved from bg-surface-3 to bg-track (it vanished on a Callout); nothing else changed.
+  it("an existing call renders exactly as in 3.17, bar the v3.19 track token", () => {
     expect(html(<LedgerBar value={5} max={10} />)).toBe(
-      '<span class="inline-block h-1 w-full min-w-8 bg-surface-3 align-middle" aria-hidden="true"><span class="block h-full bg-text-3" style="width:50%"></span></span>',
+      '<span class="inline-block h-1 w-full min-w-8 bg-track align-middle" aria-hidden="true"><span class="block h-full bg-text-3" style="width:50%"></span></span>',
     );
   });
 
@@ -248,7 +249,8 @@ describe("Ledger group heading rows", () => {
     expect(out).toContain("students · 2 rows");
   });
 
-  it("the key is mono in full ink, the unit mono caps text-3", () => {
+  // v3.19: the name moved from mono to the display face; see v319.test.tsx.
+  it("the name is in full ink, the unit mono caps text-3", () => {
     const out = html(<Ledger columns={cols} rows={targets} />);
     const row = out.slice(out.indexOf("data-ledger-group"), out.indexOf("</tr>", out.indexOf("data-ledger-group")));
     expect(row).toContain("uppercase");

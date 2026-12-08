@@ -98,9 +98,15 @@
      reasoning that paper's most recessive step and the chart's lighter grey
      were one grey. The three-step ramp of 22 Oct 2026 parts them: the ramp had
      to take the whole usable span to clear the ΔE floor, so series-1 is now
-     #cacdc6. Text keeps #8f8f8b, which is what the standard sets it to — the
-     coincidence is gone, the value is not. ⛔ Do not "restore" the match. */
-  --color-text-3: #8f8f8b;
+     #cacdc6. ⛔ Do not "restore" the match.
+
+     ⚖️ LIFTED TO #a19f98 IN DARK, v3.19 (owner ask 8 Dec 2026: dark screens
+     read "too monochromatic"). #8f8f8b measured 5.03:1 on surface-2, which
+     passes but put every label, freshness line and column head in a band the
+     eye skipped. #a19f98 is 6.71:1 on the panel and 6.17:1 on surface-2, and
+     stays clearly under --color-text-2 so the three-step ramp keeps its order.
+     Same hue family, lighter step: no new hue. Light keeps #5b6160. */
+  --color-text-3: #a19f98;
 
   /* ── Accent (brand) ────────────────────────────────────────────────────── */
   --color-accent: #44d62c;
@@ -222,6 +228,58 @@
   --color-heat-2: color-mix(in srgb, var(--color-text) 12%, transparent);
   --color-heat-3: color-mix(in srgb, var(--color-text) 19%, transparent);
   --color-heat-4: color-mix(in srgb, var(--color-text) 27%, transparent);
+
+  /* ── Dark-theme separation (v3.19) ─────────────────────────────────────── */
+  /* Owner ask 8 Dec 2026: dark screens read "too monochromatic". The answer is
+     edges and steps on the ramp we already have, never a new hue, and it is
+     carried by tokens so the parts change once and no page restyles itself.
+
+     --color-edge     a 1px edge on every Panel and every KPI tile, drawn as
+                      an inset outline so it takes no layout. #263030 is a
+                      step between --color-surface and --color-border: 1.40:1
+                      against the field, enough to draw the object's outline
+                      without becoming the gapless hairline grid v3.0 retired
+                      (the AIR still separates; the edge only finishes it).
+     --color-tile     a KPI tile's ground: surface-2 in dark, so a row of
+                      tiles reads as a step above the panels around it.
+     --color-ledger-head  a Ledger's header rows: surface-2 in dark, so the
+                      column heads read as a band, not as one more data row.
+     --color-ledger-head-pinned  the same band under a `wide` ledger's pinned
+                      head cell, which must be opaque in both themes because
+                      the columns scroll beneath it: surface-2 in dark, the
+                      panel in light (what that cell painted before).
+
+     ⚖️ LIGHT IS UNCHANGED, BY TOKEN: the light blocks set the edge and the
+     ledger head transparent and the tile back to the panel's white, which is
+     exactly what light rendered before. */
+  --color-edge: #263030;
+  --color-tile: var(--color-surface-2);
+  --color-ledger-head: var(--color-surface-2);
+  --color-ledger-head-pinned: var(--color-surface-2);
+
+  /* ── Bar track (v3.19) ─────────────────────────────────────────────────── */
+  /* The empty track behind a LedgerBar and a Kpi target bar. It used to be
+     --color-surface-3, which is the Callout's own ground, so a bar inside a
+     Callout lost its track and the target tick floated on nothing. The track
+     is the text ink at 12%, mixed through var() like the heat ramp: a
+     translucent step that reads against WHATEVER it sits on (panel, tile,
+     callout, detail row), lighter than its ground in dark and darker in
+     light, where there is nothing lighter than the white panel. It is the
+     same mix as --color-heat-2 and is kept as its own name because a track
+     and a heat step mean different things and may part. */
+  --color-track: color-mix(in srgb, var(--color-text) 12%, transparent);
+
+  /* ── Status chips (v3.19) ──────────────────────────────────────────────── */
+  /* The light tint behind an error, warning or info Status: 8% of the tone,
+     mixed through var() so it follows the light override of the hue with no
+     light-block entry, like the heat ramp above. 8% is the most the tightest
+     pair allows: --color-bad text on its own chip over dark surface-2 is
+     4.60:1, and warn on its chip over light surface-2 is 4.54:1; 10% drops
+     both under 4.5. ⛔ Not --color-bad-tint: that is a hover fill at 10% and
+     would put the error word under AA on a KPI tile. */
+  --color-bad-chip: color-mix(in srgb, var(--color-bad) 8%, transparent);
+  --color-warn-chip: color-mix(in srgb, var(--color-warn) 8%, transparent);
+  --color-info-chip: color-mix(in srgb, var(--color-info) 8%, transparent);
 
   /* New in 2027: the fourth status, for projected and read-only values. It has
      no 2025 equivalent to preserve, so it takes its 2027 values now — safe,
@@ -556,6 +614,13 @@ html[data-theme="light"] {
   --color-series-1: #3c3e39;
   --color-series-2: #767872;
   --color-series-3: #babcb6;
+
+  /* v3.19 dark-theme separation, switched off so light renders exactly as
+     before: no edge, no header band, tiles on the panel white. */
+  --color-edge: transparent;
+  --color-tile: var(--color-surface);
+  --color-ledger-head: transparent;
+  --color-ledger-head-pinned: var(--color-surface);
 }
 
 
@@ -645,5 +710,12 @@ html[data-theme="light"] {
   --color-series-1: #3c3e39;
   --color-series-2: #767872;
   --color-series-3: #babcb6;
+
+  /* v3.19 dark-theme separation, switched off so light renders exactly as
+     before: no edge, no header band, tiles on the panel white. */
+  --color-edge: transparent;
+  --color-tile: var(--color-surface);
+  --color-ledger-head: transparent;
+  --color-ledger-head-pinned: var(--color-surface);
   }
 }
