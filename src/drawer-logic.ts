@@ -94,3 +94,22 @@ export function withOpenParam(search: string, key: string | null, param: string 
   const s = q.toString();
   return s ? `?${s}` : "";
 }
+
+/** How long a requested `?open=` key waits for its list to load (v3.20). */
+export const OPEN_PENDING_MS = 10_000;
+
+/**
+ * Settle a requested open key against the keys loaded so far (v3.20).
+ * A key the list does not hold YET stays pending rather than being dropped:
+ * a page whose rows arrive after first render (fetched, or behind a filter
+ * that resolves on the client) still opens the linked record once they do.
+ * Without `keys` there is nothing to check, so the key opens at once.
+ */
+export function settleOpenKey(
+  requested: string | null,
+  keys: readonly string[] | undefined,
+): { open: string | null; pending: string | null } {
+  if (requested === null) return { open: null, pending: null };
+  if (!keys || keys.includes(requested)) return { open: requested, pending: null };
+  return { open: null, pending: requested };
+}

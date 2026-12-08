@@ -45,6 +45,13 @@ export interface FilterDimension {
   options: FilterOption[];
   selected: string[];
   multi?: boolean;
+  /**
+   * Offer "All" (v3.20). Default true. `false` for a required single
+   * choice (a term, a grain, a currency): no All chip or option, and
+   * clicking the selected option keeps it rather than clearing the row.
+   * Ignored on a `multi` row.
+   */
+  all?: boolean;
 }
 
 /**
@@ -185,6 +192,7 @@ function FilterRow({
 }) {
   const { key, label, options, selected, multi = false } = dimension;
   const collapse = shouldCollapse(options.length);
+  const offerAll = multi || dimension.all !== false;
 
   return (
     <div className="flex min-w-0 flex-wrap items-start gap-2 sm:flex-nowrap">
@@ -199,7 +207,7 @@ function FilterRow({
         <select
           aria-label={label}
           multiple={multi}
-          value={multi ? selected : (selected[0] ?? ALL)}
+          value={multi ? selected : (selected[0] ?? (offerAll ? ALL : ""))}
           onChange={(e) => {
             const next = multi
               ? Array.from(e.target.selectedOptions, (o) => o.value).filter((v) => v !== ALL)
@@ -210,7 +218,7 @@ function FilterRow({
           }}
           className="h-[30px] min-w-0 max-w-full border border-border bg-surface-2 px-2 text-[length:var(--density-body)] text-text"
         >
-          <option value={ALL}>All</option>
+          {offerAll && <option value={ALL}>All</option>}
           {options.map((o) => (
             <option key={o.value} value={o.value} disabled={o.count === 0}>
               {o.label}
@@ -221,11 +229,13 @@ function FilterRow({
       ) : (
         <div className="flex min-w-0 flex-wrap gap-1">
           {/* All is always first, and selected when nothing else is. */}
-          <FilterChip
-            label="All"
-            selected={isAllSelected(selected)}
-            onClick={() => onChange(key, [])}
-          />
+          {offerAll && (
+            <FilterChip
+              label="All"
+              selected={isAllSelected(selected)}
+              onClick={() => onChange(key, [])}
+            />
+          )}
           {options.map((o) => (
             <FilterChip
               key={o.value}
@@ -235,7 +245,7 @@ function FilterRow({
               /* Zero-count options stay VISIBLE and disabled, so the option
                  set never reshuffles under the cursor. */
               disabled={o.count === 0}
-              onClick={() => onChange(key, nextSelection(selected, o.value, multi))}
+              onClick={() => onChange(key, offerAll ? nextSelection(selected, o.value, multi) : [o.value])}
             />
           ))}
         </div>
@@ -293,6 +303,7 @@ function RailOptionRow({
   // filter is never out of sight.
   const hiddenSelected = more.some((o) => selected.includes(o.value));
   const [expanded, setExpanded] = useState(hiddenSelected);
+  const offerAll = multi || dimension.all !== false;
 
   // A single-pick row over six options keeps the bar's select (a select loses
   // nothing for a single pick); a multi row never does.
@@ -301,11 +312,11 @@ function RailOptionRow({
       <RailRow label={label}>
         <select
           aria-label={label}
-          value={selected[0] ?? ALL}
+          value={selected[0] ?? (offerAll ? ALL : "")}
           onChange={(e) => onChange(key, e.target.value === ALL ? [] : [e.target.value])}
           className={`${FIELD_BOX} w-full`}
         >
-          <option value={ALL}>All</option>
+          {offerAll && <option value={ALL}>All</option>}
           {options.map((o) => (
             <option key={o.value} value={o.value} disabled={o.count === 0}>
               {o.label}
@@ -328,7 +339,10 @@ function RailOptionRow({
       selected={o.count !== 0 && on(o.value)}
       disabled={o.count === 0}
       onClick={() =>
-        onChange(key, multi ? nextRailSelection(selected, o.value, values) : nextSelection(selected, o.value, false))
+        onChange(
+          key,
+          multi ? nextRailSelection(selected, o.value, values) : offerAll ? nextSelection(selected, o.value, false) : [o.value],
+        )
       }
     />
   );
@@ -336,12 +350,14 @@ function RailOptionRow({
   return (
     <RailRow label={label}>
       <div role="group" aria-label={label} className="flex min-w-0 flex-col gap-[2px]">
-        <FilterChip
-          block
-          label="All"
-          selected={allOn}
-          onClick={() => onChange(key, multi ? nextRailSelection(selected, "all", values) : [])}
-        />
+        {offerAll && (
+          <FilterChip
+            block
+            label="All"
+            selected={allOn}
+            onClick={() => onChange(key, multi ? nextRailSelection(selected, "all", values) : [])}
+          />
+        )}
         {shown.map(chip)}
         {expanded && more.map(chip)}
         {more.length > 0 && (

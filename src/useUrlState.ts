@@ -6,7 +6,7 @@ import {
   useSearchParams,
   type ReadonlyURLSearchParams,
 } from "next/navigation";
-import { buildUrl } from "./url-state";
+import { buildUrl, carryParams } from "./url-state";
 
 export interface UrlStateCodec<T> {
   /** Derive state from the current URL params. Must be total (defaults for missing/invalid). */
@@ -26,6 +26,13 @@ export interface UrlStateCodec<T> {
    *  needlessly re-stream the whole RSC payload on every change. Leave false
    *  (default) for ordinary pages where a navigation re-render is cheap. */
   shallow?: boolean;
+  /** The params this codec writes (v3.20). When given, a write keeps every
+   *  other param already in the URL. Without it, a write keeps only `carry`. */
+  owns?: readonly string[];
+  /** Params a write keeps from the URL when `owns` is not given. Default
+   *  ["open"], the drawer's open record, so a filter change leaves it open.
+   *  [] restores the old behaviour (the URL is exactly what `serialize` returns). */
+  carry?: readonly string[];
 }
 
 export interface UrlState<T> {
@@ -44,7 +51,11 @@ export function useUrlState<T>(codec: UrlStateCodec<T>): UrlState<T> {
 
   const setState = (next: T, history: "replace" | "push" = "replace"): void => {
     const params = codec.serialize(next);
-    const url = buildUrl(pathname, params);
+    // Keep params this codec does not own (the drawer's `open`, by default).
+    // window.location is read over useSearchParams: the drawer writes `open`
+    // with the History API and may be a render ahead.
+    const current = typeof window !== "undefined" ? window.location.search : searchParams.toString();
+    const url = buildUrl(pathname, carryParams(current, params, { owns: codec.owns, carry: codec.carry }));
     if (codec.shallow) {
       // History API: update the URL without a navigation / server re-render.
       // useSearchParams stays in sync (Next 14.1+), so state still flows.

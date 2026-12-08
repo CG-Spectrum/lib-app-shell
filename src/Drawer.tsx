@@ -7,6 +7,8 @@ import { CHROME_VAR } from "./rail-logic";
 import {
   DRAWER_WIDTH,
   OPEN_PARAM,
+  OPEN_PENDING_MS,
+  settleOpenKey,
   drawerKeyAction,
   drawerPosition,
   positionLabel,
@@ -63,6 +65,12 @@ export interface UseDrawerOptions {
   defaultOpen?: string | null;
   /** Called with the new key (null on close) after every change. */
   onChange?: (key: string | null) => void;
+  /**
+   * How long a `?open=` key the list does not hold yet waits for `keys` to
+   * include it, in ms (v3.20). Default 10000. The key opens as soon as it
+   * appears; after this it is let go (the URL is left as it is).
+   */
+  pendingMs?: number;
 }
 
 /** What `useDrawer` returns. Pass it to `<Drawer state>`; read `openKey` to render the record. */
@@ -81,12 +89,16 @@ export interface DrawerState {
 }
 
 export function useDrawer(options: UseDrawerOptions = {}): DrawerState {
-  const { keys, param = OPEN_PARAM, defaultOpen = null, onChange } = options;
+  const { keys, param = OPEN_PARAM, defaultOpen = null, onChange, pendingMs = OPEN_PENDING_MS } = options;
   const [openKey, setOpenKey] = useState<string | null>(defaultOpen);
+  // A linked key the list has not loaded yet (v3.20): held, then opened
+  // when `keys` include it, instead of being dropped on first read.
+  const [pending, setPending] = useState<string | null>(null);
   const latest = useRef({ keys, param, onChange });
   latest.current = { keys, param, onChange };
 
   const set = useCallback((key: string | null) => {
+    setPending(null);
     setOpenKey(key);
     const { param: p, onChange: cb } = latest.current;
     if (p && typeof window !== "undefined") {
@@ -104,14 +116,33 @@ export function useDrawer(options: UseDrawerOptions = {}): DrawerState {
   useEffect(() => {
     if (!param) return;
     const read = () => {
-      const key = readOpenParam(window.location.search, param);
-      const known = latest.current.keys;
-      setOpenKey(key !== null && known && !known.includes(key) ? null : key);
+      const settled = settleOpenKey(readOpenParam(window.location.search, param), latest.current.keys);
+      setOpenKey(settled.open);
+      setPending(settled.pending);
     };
     read();
     window.addEventListener("popstate", read);
     return () => window.removeEventListener("popstate", read);
   }, [param]);
+
+  // Open the held key once the list holds it.
+  const keySig = keys ? keys.join("\u0000") : null;
+  useEffect(() => {
+    if (pending === null) return;
+    const settled = settleOpenKey(pending, latest.current.keys);
+    if (settled.open !== null) {
+      setPending(null);
+      setOpenKey(settled.open);
+      latest.current.onChange?.(settled.open);
+    }
+  }, [pending, keySig]);
+
+  // ...or let it go.
+  useEffect(() => {
+    if (pending === null) return;
+    const t = window.setTimeout(() => setPending(null), pendingMs);
+    return () => window.clearTimeout(t);
+  }, [pending, pendingMs]);
 
   const position = drawerPosition(keys, openKey);
   return useMemo<DrawerState>(

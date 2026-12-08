@@ -69,6 +69,16 @@ is the whole surface — no app repo holds a brand value of its own.
 
 The layout parts the 2027 app rebuilds need: the filter rail, the record drawer, the ledger opener and the page head, plus the 3.19 leftovers and the 3.20 parts. Every new prop defaults off, and every existing call builds unchanged. Two existing behaviors change on purpose (both owner rulings, 8 Dec 2026): a `Ledger detail` row with no editable cell now also expands from a click anywhere on the row, and one-line ledger cells cap at `--ledger-cell-max` so the ellipsis fires (the one snapshot updated in `src/backcompat.test.tsx`). Tests in `src/v320.test.tsx` and `src/adherence.test.ts`.
 
+**Fixes from the first app builds** (tests in `src/v320-fixes.test.tsx`)
+
+- A `wide` Ledger with an opener column holds that column at an exact 32px, so the pinned name cell no longer slides over the next column.
+- `FilterDimension.all: false` drops "All" from a required single choice (chips and select, bar and rail). Default unchanged; ignored on multi rows.
+- Adherence: a Ledger inside a `Drawer` body or a `DrawerBlock` counts as on a surface (no pragma).
+- `Panel foldOpen` / `onFoldChange` open or fold a `fold` panel from code, over the saved cookie.
+- `RecordCard selected` (inset accent frame plus `aria-current`); `SubNav inline` tab `count` / `countLabel` (mono number, read out to screen readers).
+- `useDrawer` holds a `?open=` key the list has not loaded yet and opens it when `keys` include it (`pendingMs`, default 10s).
+- `useUrlState` writes keep the drawer's `open` param (codec `carry`, default `["open"]`), or every param outside the codec's `owns` list.
+
 **Filter rail** (`PageWithRail`, `Filters layout="rail"`)
 
 - `<PageWithRail rail={<Filters layout="rail" ... />} count="184 students" railExtra={...}>{main}</PageWithRail>`: a 272px sticky left rail beside the main column. Sticky under the Header plus the tab bar, measured (`useChromeOffset` reads every `[data-shell-chrome]` element, which `Header` and the sticky `SubNav` now carry, and writes `--shell-chrome-h`). Near the end of the page the rail shrinks and scrolls inside itself so its head never slides under the header (`railMaxHeight`). Below 1100px it returns to the top. `railExtra` takes extra sections under the filters (a master list that drives the page), each on its own rule.

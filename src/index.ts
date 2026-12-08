@@ -210,7 +210,7 @@ export {
 } from "./scale";
 export type { Scale } from "./scale";
 
-export { buildUrl } from "./url-state";
+export { buildUrl, carryParams, CARRIED_PARAMS } from "./url-state";
 export { useUrlState } from "./useUrlState";
 export type { UrlStateCodec, UrlState } from "./useUrlState";
 
@@ -251,6 +251,8 @@ export {
   isTypingTarget,
   drawerKeyAction,
   readOpenParam,
+  settleOpenKey,
+  OPEN_PENDING_MS,
   withOpenParam,
 } from "./drawer-logic";
 export type { DrawerSize, DrawerPosition, DrawerKeyEvent } from "./drawer-logic";

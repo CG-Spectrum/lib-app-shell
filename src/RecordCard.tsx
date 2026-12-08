@@ -73,6 +73,13 @@ export interface RecordCardProps {
   actions?: ReactNode;
   /** A closed record dims as a whole (.55), never strike-through on every field. */
   closed?: boolean;
+  /**
+   * This card is the open or selected record (v3.20), e.g. the one shown in
+   * a drawer. A 2px green inset frame plus `aria-current`, so the state does
+   * not ride on colour alone for assistive tech; pair it with a visible
+   * "Open" word in `status` or `meta` where sighted readers need it too.
+   */
+  selected?: boolean;
   className?: string;
 }
 
@@ -91,6 +98,7 @@ export function RecordCard({
   children,
   actions,
   closed = false,
+  selected = false,
   className = "",
 }: RecordCardProps) {
   const k = ev ?? DEFAULT_K;
@@ -99,8 +107,10 @@ export function RecordCard({
 
   return (
     <article
-      className={`flex min-w-0 flex-col border border-border bg-surface ${closed ? "opacity-55 " : ""}${className}`}
+      className={`flex min-w-0 flex-col border border-border bg-surface ${closed ? "opacity-55 " : ""}${selected ? "outline outline-2 -outline-offset-2 outline-accent " : ""}${className}`}
       data-closed={closed || undefined}
+      data-selected={selected || undefined}
+      aria-current={selected ? "true" : undefined}
     >
       {image && imageKind === "person" && <PersonImage image={image} alt={imageAlt} objectPosition={objectPosition} />}
       {image && (imageKind === "work" || imageKind === "document") && (

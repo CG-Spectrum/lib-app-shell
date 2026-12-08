@@ -826,6 +826,12 @@ export function Ledger<T extends LedgerRow, K extends string = string>({
                     the header hairline runs unbroken; only its text is
                     sr-only. */}
                 <span className="sr-only">Details</span>
+                {/* v3.20: in a wide table the auto layout could squeeze this
+                    column under 32px, while the pinned name cell sticks at
+                    left: 32px, so the name slid ~10px over the next column. A
+                    32px strut (pixels, not rem: the root size varies) holds the
+                    column at the width the offset assumes. */}
+                {wide && <span aria-hidden className="block h-0" style={{ width: EXPAND_COLUMN_WIDTH }} data-toggle-strut="" />}
               </th>
             )}
             {columns.map((c, i) => {

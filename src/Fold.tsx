@@ -1,6 +1,6 @@
 /** @jsxRuntime automatic */
 "use client";
-import { createContext, useCallback, useContext, useEffect, useId, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { foldCookieName, foldCookieString, initialFoldOpen, parseFoldCookie } from "./fold-logic";
 import { isOwnClickTarget } from "./ledger-open-logic";
 
@@ -29,6 +29,8 @@ export function FoldSection({
   storeKey,
   defaultOpen,
   noStore,
+  open: openProp,
+  onOpenChange,
   children,
 }: {
   id?: string;
@@ -37,28 +39,41 @@ export function FoldSection({
   storeKey?: string;
   defaultOpen: boolean;
   noStore: boolean;
+  /** Open or fold the panel from code (v3.20). Followed whenever it changes; wins over the cookie. */
+  open?: boolean;
+  /** Called with the next state when the reader folds or opens the panel. */
+  onOpenChange?: (open: boolean) => void;
   children?: ReactNode;
 }) {
   const generated = useId();
   const regionId = `${id ?? `fold${generated.replace(/[^\w-]/g, "")}`}-fold`;
-  const [open, setOpen] = useState(defaultOpen);
+  const [open, setOpen] = useState(openProp ?? defaultOpen);
+  const latest = useRef({ open, onOpenChange });
+  latest.current = { open, onOpenChange };
 
   useEffect(() => {
+    if (openProp !== undefined) return;
     const saved = parseFoldCookie(document.cookie, foldCookieName(window.location.pathname));
     setOpen(initialFoldOpen(saved, storeKey, defaultOpen, noStore));
+    // The cookie is read once; a later `open` from code wins.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [storeKey, defaultOpen, noStore]);
 
+  // Opened or folded from code ("open on Re-solve"): follow the prop.
+  useEffect(() => {
+    if (openProp !== undefined) setOpen(openProp);
+  }, [openProp]);
+
   const toggle = useCallback(() => {
-    setOpen((was) => {
-      const next = !was;
-      if (!noStore && storeKey) {
-        const name = foldCookieName(window.location.pathname);
-        const saved = parseFoldCookie(document.cookie, name);
-        saved[storeKey] = next;
-        document.cookie = foldCookieString(name, saved, window.location.protocol === "https:");
-      }
-      return next;
-    });
+    const next = !latest.current.open;
+    setOpen(next);
+    if (!noStore && storeKey) {
+      const name = foldCookieName(window.location.pathname);
+      const saved = parseFoldCookie(document.cookie, name);
+      saved[storeKey] = next;
+      document.cookie = foldCookieString(name, saved, window.location.protocol === "https:");
+    }
+    latest.current.onOpenChange?.(next);
   }, [noStore, storeKey]);
 
   return (

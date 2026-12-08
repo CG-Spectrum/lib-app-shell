@@ -613,7 +613,9 @@ const RULES = [
        Advisory on arrival; "error" from v3.11.0 (1 Nov 2026), when 12 of 13
        apps read zero and the 13th's one site sat on a branch in review. */
     re: /<Ledger\b/g,
-    unlessFile: /<\w*Panel\b/,
+    /* v3.20: a Drawer body and a DrawerBlock are surfaces too, so a Ledger
+       in a drawer needs no pragma. */
+    unlessFile: /<\w*Panel\b|<Drawer(?:Block)?\b/,
     msg: "A Ledger with no Panel under it. Tables sit on a Panel from @cgsi/app-shell (the surface tone on the near-black field), never on the floor and never in a grey box drawn by hand: wrap it in <Panel flush> or <Panel title=...>. A wrapper round Panel counts if its name ends in Panel. If a parent component supplies the Panel, add the pragma and name the parent.",
   },
   {

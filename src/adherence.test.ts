@@ -684,6 +684,21 @@ describe("rebuilt parts — the gap that let the estate fork while the count rea
       expect(out).not.toContain("ledger-off-panel");
     });
 
+    test("a Ledger in a DrawerBlock or a Drawer body is on a surface (v3.20)", () => {
+      for (const body of [
+        "export const P = () => <DrawerBlock title=\"Sessions\"><Ledger rows={[]} columns={[]} /></DrawerBlock>;",
+        "export const P = () => <Drawer state={s} title=\"A\"><Ledger rows={[]} columns={[]} /></Drawer>;",
+      ]) {
+        const { out } = check({ "page.tsx": body }, "--advisory");
+        expect(out).not.toContain("ledger-off-panel");
+      }
+    });
+
+    test("a DrawerFigures alone does not count as a surface", () => {
+      const { out } = check({ "page.tsx": "export const P = () => <main><DrawerFigures items={[]} /><Ledger rows={[]} columns={[]} /></main>;" }, "--advisory");
+      expect(out).toContain("ledger-off-panel");
+    });
+
     test("a wrapper named *Panel counts as the Panel", () => {
       const { out } = check({ "page.tsx": "export const P = () => <ReportPanel title=\"x\"><Ledger rows={[]} columns={[]} /></ReportPanel>;" }, "--advisory");
       expect(out).not.toContain("ledger-off-panel");

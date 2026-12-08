@@ -131,6 +131,15 @@ export interface PanelProps {
   fold?: boolean | "open" | "closed";
   /** Never remember this panel's fold: it starts in its default every visit. */
   foldNoStore?: boolean;
+  /**
+   * Open or fold a `fold` panel from code (v3.20): the panel follows this
+   * whenever it changes, over the saved cookie. For "open the results panel
+   * on Re-solve", set it to true. Pair with `onFoldChange` to own the state
+   * fully (the reader's own folds then come back through it).
+   */
+  foldOpen?: boolean;
+  /** Called with the next state when the reader folds or opens a `fold` panel. */
+  onFoldChange?: (open: boolean) => void;
   className?: string;
   id?: string;
 }
@@ -175,6 +184,8 @@ export function Panel({
   reveal,
   fold,
   foldNoStore = false,
+  foldOpen,
+  onFoldChange,
   className = "",
   id,
 }: PanelProps) {
@@ -294,6 +305,8 @@ export function Panel({
         storeKey={id ?? titleText}
         defaultOpen={fold !== "closed"}
         noStore={foldNoStore}
+        open={foldOpen}
+        onOpenChange={onFoldChange}
       >
         {withHowCounted(how, id, reveal ? withReveal(reveal, id, inner) : inner)}
       </FoldSection>

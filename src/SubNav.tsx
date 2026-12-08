@@ -36,6 +36,12 @@ export interface SubNavTab {
    *  from the app's own /api/notifications `paths` map — see notifications.ts
    *  for the estate convention. */
   badge?: number;
+  /** A plain count beside the tab label (v3.20), e.g. how many rows the tab
+   *  holds. Neutral mono numerals, not the amber "awaiting action" badge;
+   *  screen readers hear "<n> <countLabel>". Renders on the inline variant only. */
+  count?: number;
+  /** What `count` counts, for screen readers. Default "items". */
+  countLabel?: string;
   /** Optional section group. A thin divider renders between two adjacent
    *  tabs whose groups differ; tabs without a group never get one, so apps
    *  that don't pass it render exactly as before. Order is the caller's job:
@@ -190,6 +196,12 @@ export function SubNav({
                   className={inlineTabClassName(active)}
                 >
                   {tab.label}
+                  {typeof tab.count === "number" && (
+                    <span className="ml-1.5 font-mono text-[11px] tabular-nums text-text-3" data-tab-count="">
+                      <span aria-hidden="true">{tab.count}</span>
+                      <span className="sr-only">{` (${tab.count} ${tab.countLabel ?? "items"})`}</span>
+                    </span>
+                  )}
                   {badge && (
                     <span
                       className="ml-1.5 inline-flex h-[18px] min-w-[18px] items-center justify-center bg-[var(--color-attention)] px-[5px] text-[10px] font-bold leading-none text-[var(--color-bg)]"
