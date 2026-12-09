@@ -225,10 +225,12 @@ export function drawCartesian(model: CartesianModel, width: number) {
     barLike ? left + ((j + 0.5) * plotW) / Math.max(1, labels.length) : left + xScale(j, labels.length, plotW);
   const y = (v: number) => PAD.top + yScale(v, domain, plotH);
 
-  // X labels: first and last only when crowded — more than 8, or more than
-  // fit side by side at this width — so they never collide.
+  // X labels thin when crowded (more than 8, or more than fit side by side at
+  // this width) so they never collide. v3.20.1: every k-th label, counted back
+  // from the last (the latest period always shows), at most 8 and never more
+  // than fit. Only when fewer than three fit does it fall back to first and last.
   const widestX = Math.max(0, ...labels.map(textPx));
-  const crowded = labels.length > 8 || labels.length * (widestX + 8) > plotW;
+  const showX = xLabelIndices(labels.length, widestX, plotW);
 
   return (
     <Frame width={width} height={vbH} title={title}>
@@ -442,7 +444,7 @@ export function drawCartesian(model: CartesianModel, width: number) {
         })}
 
       {labels.map((l, j) => {
-        if (crowded && j !== 0 && j !== labels.length - 1) return null;
+        if (!showX.has(j)) return null;
         const b = band(j, labels.length, plotW);
         const x = barLike ? left + b.x + b.w / 2 : left + xScale(j, labels.length, plotW);
         return (
@@ -925,4 +927,23 @@ function Bands({
       })}
     </g>
   );
+}
+
+/**
+ * Which x labels to draw (v3.20.1). All of them when they fit (8 or fewer and
+ * side by side at this width); otherwise every k-th, counted back from the last
+ * so the latest period always shows, capped at 8 and at what fits. When fewer
+ * than three fit, first and last only, as before.
+ */
+export function xLabelIndices(n: number, widestPx: number, plotW: number): Set<number> {
+  const all = new Set(Array.from({ length: n }, (_, j) => j));
+  if (n <= 2) return all;
+  const fit = Math.floor(plotW / (widestPx + 8));
+  if (n <= 8 && n <= fit) return all;
+  const slots = Math.min(8, fit);
+  if (slots < 3) return new Set([0, n - 1]);
+  const k = Math.ceil(n / slots);
+  const out = new Set<number>();
+  for (let j = n - 1; j >= 0; j -= k) out.add(j);
+  return out;
 }
