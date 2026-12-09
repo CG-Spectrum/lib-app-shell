@@ -65,6 +65,50 @@ is the whole surface — no app repo holds a brand value of its own.
 
 ## Changelog
 
+### 3.20.0 (minor)
+
+The layout parts the 2027 app rebuilds need: the filter rail, the record drawer, the ledger opener and the page head, plus the 3.19 leftovers and the 3.20 parts. Every new prop defaults off, and every existing call builds unchanged. Two existing behaviors change on purpose (both owner rulings, 8 Dec 2026): a `Ledger detail` row with no editable cell now also expands from a click anywhere on the row, and one-line ledger cells cap at `--ledger-cell-max` so the ellipsis fires (the one snapshot updated in `src/backcompat.test.tsx`). Tests in `src/v320.test.tsx` and `src/adherence.test.ts`.
+
+**Fixes from the first app builds** (tests in `src/v320-fixes.test.tsx`)
+
+- A `wide` Ledger with an opener column holds that column at an exact 32px, so the pinned name cell no longer slides over the next column.
+- `FilterDimension.all: false` drops "All" from a required single choice (chips and select, bar and rail). Default unchanged; ignored on multi rows.
+- Adherence: a Ledger inside a `Drawer` body or a `DrawerBlock` counts as on a surface (no pragma).
+- `Panel foldOpen` / `onFoldChange` open or fold a `fold` panel from code, over the saved cookie.
+- `RecordCard selected` (inset accent frame plus `aria-current`); `SubNav inline` tab `count` / `countLabel` (mono number, read out to screen readers).
+- `useDrawer` holds a `?open=` key the list has not loaded yet and opens it when `keys` include it (`pendingMs`, default 10s).
+- `useUrlState` writes keep the drawer's `open` param (codec `carry`, default `["open"]`), or every param outside the codec's `owns` list.
+
+**Filter rail** (`PageWithRail`, `Filters layout="rail"`)
+
+- `<PageWithRail rail={<Filters layout="rail" ... />} count="184 students" railExtra={...}>{main}</PageWithRail>`: a 272px sticky left rail beside the main column. Sticky under the Header plus the tab bar, measured (`useChromeOffset` reads every `[data-shell-chrome]` element, which `Header` and the sticky `SubNav` now carry, and writes `--shell-chrome-h`). Near the end of the page the rail shrinks and scrolls inside itself so its head never slides under the header (`railMaxHeight`). Below 1100px it returns to the top. `railExtra` takes extra sections under the filters (a master list that drives the page), each on its own rule.
+- `Filters layout="rail"`: label above, one option per line with the count right-aligned, the summary and Reset at the foot. A `multi` row keeps its chips (never a select): All lights only while every option is on and toggles them all (`NONE` is the all-off selection, read by the usual `includes` filter as "match nothing"); a row over eight options shows six and puts the rest behind "+ n more", expanded at once if a hidden option is selected. `RangePicker` takes `block`.
+- `ExternalLink`: the destination's mark before the label (a two-letter mono badge worked out from the host, or `mark={{ src }}`), ↗ kept after it, new tab with `noopener`.
+
+**Drawer** (`useDrawer`, `Drawer`, `DrawerBlock`, `DrawerFigures`, `DrawerFields`)
+
+- `const drawer = useDrawer({ keys })` and `<Drawer state={drawer} eyebrow title size band summary foot>`: one per page, from the right, under the chrome, non-modal, the list never reflows. The open key lives in `?open=<key>` (History API, no server re-render) so a record is linkable and loads open; `defaultOpen` renders it open on the server. Esc closes (the Close button says Esc); ↑ / ↓ step through `keys` with "n of N" and ↑ ↓ buttons, ignored while typing and with a modifier; stepping scrolls the opened row into view. Focus moves to Close on open and back to the row's opener on close.
+- `size="wide"` (to 1180px): the body at the ground (`--color-bg`) in 15px type, `band` across the top on `--color-surface-2`, `summary` left and the work right, stacking below 1100px, `foot` actions across the foot. `DrawerBlock restricted="People team"` prints "Restricted · People team" and an inset edge rule.
+
+**Ledger**
+
+- `drawer={{ label, onOpen, openKey?, canOpen? }}`: a › opener column with `aria-expanded`, replacing `expand` / `detail` on that table. The open row takes the tint and a 2px inside rule (`LedgerRow.open`, or set from `openKey`). A row with no editable cell opens from anywhere on the row; links and controls keep their own click; a text selection is not a click. `LedgerColumn.editable` marks an editable cell, and such a row opens only from ›. The same rule now holds for `detail` rows.
+- `?open=<key>` on a page with no drawer opens that row's `detail` and scrolls to it.
+- `LedgerRow.subtotal`: full ink, medium weight, a strong rule above, no opener; several per table. `total` stays the one grand total.
+- `wrap`: prose cells wrap, mono and numeric cells stay on one line, for narrow panels.
+- Truncate fix: one-line cells take `max-width: var(--ledger-cell-max)` (320px) unless the column has a `width`, so the ellipsis fires in auto-layout tables. Apps can drop local `max-w-[56ch]` workarounds.
+- `wide topScrollbar`: a mirrored scrollbar above a wide table (`HScroll`), shown only while it overflows.
+
+**PageHead**: crumb (Breadcrumb items or a node), the title in the display face at 40 with its full stop added to plain text (`titleWithStop`), the notched bar, the lede, and an `aside` slot for route tabs.
+
+**Panel**: `freshness={{ at, staleAfter: "26h", source }}` writes "Updated 7 Dec 11:30 · Source" and adds an "Overdue" status word past the limit (also on `Section` and `ChartPanel`). `fold` / `fold="closed"` folds the panel to its head with a − / + button and a head click, remembered per page in a cookie unless `foldNoStore`.
+
+**Forms**: `Checkbox`, `Radio`, `CheckboxGroup`, `RadioGroup`: square native inputs, checked shown by a glyph as well as the fill, groups as a fieldset with the Field look. `Button confirm={{ title, body, verb }}`: two clicks, the verb on the button, no browser dialog; Cancel takes focus, Esc and a click elsewhere back out.
+
+**Calendar**: `line` on week and month events, and `KindLine` for kind cells: Yours solid, School / CGSI event / Term date double, Marking due dashed, Marker dotted, Community hairline (`kindLine`). Neutral ink, no new hues.
+
+**Adherence** (all advisory, so no app fails CI mid-migration): `filters-off-rail` (a `Filters` with no rail and not in a panel head), `rebuilt-drawer` (the `.drawer*` classes in a className), `browser-confirm` (`window.confirm`); `rebuilt-part` also names `Drawer`, `PageHead`, `PageWithRail` and `FilterRail`.
+
 ### 3.19.0 (minor)
 
 First slice of the 3.19 scope: status chips, one panel-head order, ledger group headings that read as sections, dark-theme separation, and two bar fixes. Light theme renders as before except where noted (the status chips and the bar track). No consumer code changes are needed: every new prop defaults so current calls render the new layout. FilterRail, Drawer, the Ledger opener, PageHead, calendar line styles, `Ledger wrap` and the truncate fix remain for later 3.19.x / 3.20. Tests in `src/v319.test.tsx`.

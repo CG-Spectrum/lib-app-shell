@@ -1,9 +1,11 @@
 /** @jsxRuntime automatic */
 "use client";
-import { createContext, useCallback, useContext, useId, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useId, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { buttonClassName } from "./button-logic";
 import { flipOpen, howCountedGlyph } from "./how-counted-logic";
+import { OPEN_PARAM, readOpenParam } from "./drawer-logic";
+import { rowClickOpens } from "./ledger-open-logic";
 
 // Show / hide islands (v3.18): a Panel body behind a pressed head toggle
 // ("Show archived"), and a Ledger row that opens a detail row in place.
@@ -125,16 +127,59 @@ export function RevealRegion({ children, className = "" }: { children?: ReactNod
 export function LedgerDetailGroup({
   regionId,
   defaultOpen = false,
+  openKey,
+  rowClick = false,
   children,
 }: {
   regionId: string;
   defaultOpen?: boolean;
+  /**
+   * The row's key (v3.20). A page with no drawer that loads with
+   * `?open=<key>` opens this row's detail and scrolls it into view, so a row
+   * is linkable the way a drawer record is.
+   */
+  openKey?: string;
+  /**
+   * A click anywhere on the data row toggles the detail (v3.20; owner ruling
+   * 8 Dec 2026), except on a link or a control in it. Off for a row with an
+   * editable cell, which opens only from its + / −.
+   */
+  rowClick?: boolean;
   children?: ReactNode;
 }) {
   const scope = useScope(regionId, defaultOpen);
+  const body = useRef<HTMLTableSectionElement>(null);
+  const { toggle } = scope;
+
+  useEffect(() => {
+    if (openKey === undefined) return;
+    if (readOpenParam(window.location.search, OPEN_PARAM) !== openKey) return;
+    // Open (never close) the row the URL names, then bring it into view.
+    if (!body.current?.querySelector('tr[data-ledger-detail][data-state="open"]')) toggle();
+    requestAnimationFrame(() => body.current?.scrollIntoView({ block: "center" }));
+    // Mount only: the URL is read once, as the page loads.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   return (
     <DisclosureContext.Provider value={scope}>
-      <tbody data-ledger-detail-group="" data-state={scope.open ? "open" : "closed"}>
+      <tbody
+        ref={body}
+        data-ledger-detail-group=""
+        data-state={scope.open ? "open" : "closed"}
+        onClick={
+          rowClick
+            ? (e) => {
+                const target = e.target as Element;
+                const tr = typeof target.closest === "function" ? target.closest("tr") : null;
+                // Only the data row: not the open detail under it, not a group heading.
+                if (!tr || tr.hasAttribute("data-ledger-detail") || tr.hasAttribute("data-ledger-group")) return;
+                const sel = String(window.getSelection?.() ?? "");
+                if (rowClickOpens({ editable: false, target, selection: sel })) toggle();
+              }
+            : undefined
+        }
+      >
         {children}
       </tbody>
     </DisclosureContext.Provider>

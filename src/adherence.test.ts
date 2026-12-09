@@ -684,6 +684,21 @@ describe("rebuilt parts — the gap that let the estate fork while the count rea
       expect(out).not.toContain("ledger-off-panel");
     });
 
+    test("a Ledger in a DrawerBlock or a Drawer body is on a surface (v3.20)", () => {
+      for (const body of [
+        "export const P = () => <DrawerBlock title=\"Sessions\"><Ledger rows={[]} columns={[]} /></DrawerBlock>;",
+        "export const P = () => <Drawer state={s} title=\"A\"><Ledger rows={[]} columns={[]} /></Drawer>;",
+      ]) {
+        const { out } = check({ "page.tsx": body }, "--advisory");
+        expect(out).not.toContain("ledger-off-panel");
+      }
+    });
+
+    test("a DrawerFigures alone does not count as a surface", () => {
+      const { out } = check({ "page.tsx": "export const P = () => <main><DrawerFigures items={[]} /><Ledger rows={[]} columns={[]} /></main>;" }, "--advisory");
+      expect(out).toContain("ledger-off-panel");
+    });
+
     test("a wrapper named *Panel counts as the Panel", () => {
       const { out } = check({ "page.tsx": "export const P = () => <ReportPanel title=\"x\"><Ledger rows={[]} columns={[]} /></ReportPanel>;" }, "--advisory");
       expect(out).not.toContain("ledger-off-panel");
@@ -1391,5 +1406,47 @@ describe("rebuilt-form-control (v3.18)", () => {
   test("the parts themselves are not reported", () => {
     const { out } = run(`const a = <Field id="f" label="L"><Input unit="%" /></Field>;\nconst b = <Select options={[]} />;\nconst c = <Textarea />;`, "--advisory");
     expect(out).not.toContain("rebuilt-form-control");
+  });
+});
+
+describe("v3.20 advisory rules: filters-off-rail, rebuilt-drawer, browser-confirm", () => {
+  const run = (body: string, ...flags: string[]) => check({ "page.tsx": body }, ...flags);
+
+  test("a Filters bar on the floor is reported, advisory only, and never fails CI", () => {
+    const body = `const a = <Filters dimensions={d} onChange={f} />;`;
+    const adv = run(body, "--advisory");
+    expect(adv.out).toContain("ADVISORY  filters-off-rail");
+    expect(adv.exit).toBe(0);
+    const plain = run(body);
+    expect(plain.out).not.toContain("filters-off-rail");
+    expect(plain.exit).toBe(0);
+  });
+
+  test("Filters in the rail or in a panel head is not reported", () => {
+    for (const body of [
+      `const a = <PageWithRail rail={<Filters layout="rail" dimensions={d} onChange={f} />}>{m}</PageWithRail>;`,
+      `const a = <Filters layout="rail" dimensions={d} onChange={f} />;`,
+      `const a = <Panel title="x" actions={<Filters dimensions={d} onChange={f} />} />;`,
+    ]) {
+      expect(run(body, "--advisory").out).not.toContain("filters-off-rail");
+    }
+  });
+
+  test("a hand-built drawer on the .drawer classes is reported, advisory", () => {
+    const { out, exit } = run(`const a = <aside className="drawer">x</aside>;\nconst b = <div className="drawer-body p-4" />;`, "--advisory");
+    expect(out).toContain("ADVISORY  rebuilt-drawer");
+    expect(exit).toBe(0);
+    expect(run(`const a = <Drawer state={d} title="x" />;\nconst b = <div className="drawerless" />;`, "--advisory").out).not.toContain("rebuilt-drawer");
+  });
+
+  test("window.confirm is reported; a member call or the Button prop is not", () => {
+    expect(run(`if (window.confirm("Delete?")) go();`, "--advisory").out).toContain("ADVISORY  browser-confirm");
+    expect(run(`if (confirm("Delete?")) go();`, "--advisory").out).toContain("browser-confirm");
+    expect(run(`dialog.confirm(x);\nconst b = <Button confirm={{ title: "t", verb: "Archive" }} />;\nonConfirm(x);`, "--advisory").out).not.toContain("browser-confirm");
+  });
+
+  test("a local Drawer or PageHead is a rebuilt part", () => {
+    expect(run(`function Drawer() { return null; }`, "--advisory").out).toContain("rebuilt-part");
+    expect(run(`const PageHead = () => null;`, "--advisory").out).toContain("rebuilt-part");
   });
 });

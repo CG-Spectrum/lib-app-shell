@@ -32,6 +32,46 @@ export interface CalendarEvent {
    * or a domain word taking the nearest tone ("Pencilled", "Built").
    */
   status?: { tone: StatusTone; label: string };
+  /**
+   * The event kind's LINE STYLE on the block's left rule (v3.20; owner ask
+   * 8 Dec 2026): a second channel beside the kind word, so kinds separate at
+   * a glance without a hue. Omit for the neutral rule as before. See
+   * `kindLine` for the estate's mapping.
+   */
+  line?: CalendarLine;
+}
+
+/** The left-rule styles a calendar kind can take (v3.20). Shape, never hue. */
+export type CalendarLine = "solid" | "double" | "dashed" | "dotted" | "hairline";
+
+/**
+ * The estate's kinds and their lines (owner ask 8 Dec 2026): Yours solid;
+ * School, CGSI event and Term date double; Marking due dashed; Marker dotted;
+ * Community hairline. Matched case-insensitively on the kind word; anything
+ * else is solid. An app with its own kinds passes `line` directly.
+ */
+export function kindLine(kind: string | undefined): CalendarLine {
+  const k = (kind ?? "").trim().toLowerCase();
+  if (/^(school|cgsi event|term date|term dates)$/.test(k)) return "double";
+  if (/^marking due$/.test(k)) return "dashed";
+  if (/^marker$/.test(k)) return "dotted";
+  if (/^community$/.test(k)) return "hairline";
+  return "solid";
+}
+
+/**
+ * The left-rule classes for a line: width and style. The color stays the
+ * caller's (neutral, or the accent mark for a selected block). Spelled out so
+ * Tailwind sees every class.
+ */
+export function calendarLineClass(line: CalendarLine): string {
+  return {
+    solid: "border-l-[3px] border-solid",
+    double: "border-l-4 border-double",
+    dashed: "border-l-[3px] border-dashed",
+    dotted: "border-l-[3px] border-dotted",
+    hairline: "border-l border-solid",
+  }[line];
 }
 
 /**

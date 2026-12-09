@@ -291,6 +291,44 @@ tr[data-ledger-detail][data-state="closed"] {
   }
 }
 
+/* ── Folding panels (v3.20) ──────────────────────────────────────────────
+   `Panel fold`: closed, only the head shows (src/Fold.tsx). Hidden on screen
+   only; a printed page shows every panel open and drops the − / + button. */
+.fold-region[data-state="closed"] {
+  display: none;
+}
+[data-fold="closed"] > [data-panel-head] {
+  border-bottom-color: transparent;
+}
+@media print {
+  .fold-region[data-state="closed"] {
+    display: block;
+  }
+  [data-fold-toggle] {
+    display: none;
+  }
+}
+
+/* ── Drawer (v3.20) ───────────────────────────────────────────────────────
+   src/Drawer.tsx. In the NARROW drawer a record block is a section with air
+   above it, not a surface on a surface; the wide drawer's body is the ground,
+   so there each block is a surface (Drawer.tsx says why). */
+[data-drawer-size="narrow"] [data-drawer-block] {
+  padding: 0;
+  background: transparent;
+}
+[data-drawer-size="narrow"] [data-drawer-block] + [data-drawer-block] {
+  margin-top: 24px;
+}
+[data-drawer-size="narrow"] [data-drawer-block][data-restricted] {
+  padding-left: 16px;
+}
+@media print {
+  [data-drawer][data-state="closed"] {
+    display: none;
+  }
+}
+
 /* ── How it's counted (v3.17) ────────────────────────────────────────────
    The methodology region under a panel head, opened by the head's toggle
    (src/HowCounted.tsx). Prose in the body face at 13px, --color-text-2, on a

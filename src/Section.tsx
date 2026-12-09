@@ -1,5 +1,7 @@
 /** @jsxRuntime automatic */
 import type { ReactNode } from "react";
+import { renderFreshness } from "./Panel";
+import type { PanelFreshness } from "./freshness-logic";
 import { HowCountedRegion, HowCountedToggle } from "./HowCounted";
 import { resolveHowCounted, type HowCountedProp } from "./how-counted-logic";
 import { HowCountedLink, withHowCounted } from "./Panel";
@@ -40,7 +42,8 @@ export interface SectionProps {
   /** The group's state, first on the right of the head (v3.19): a `<Status>`. */
   status?: ReactNode;
   /** Freshness for the whole group, mono label: "Last 28 days", "Updated 11:30 · HubSpot". */
-  freshness?: ReactNode;
+  /** As Panel: a node, or `{ at, staleAfter, source }` for the stamp and Overdue (v3.20). */
+  freshness?: ReactNode | PanelFreshness;
   /**
    * "How it's counted", once for the group. `{ content, label?, defaultOpen? }`
    * (v3.17, the default pattern): a collapsed toggle on the right of the head
@@ -86,7 +89,7 @@ export function Section({
           <div className="ml-auto flex min-w-0 flex-wrap items-baseline justify-end gap-3">
             {status}
             {freshness && (
-              <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-text-3">{freshness}</span>
+              <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-text-3">{renderFreshness(freshness)}</span>
             )}
             {how?.kind === "link" && <HowCountedLink href={how.href} />}
             {how?.kind === "content" && <HowCountedToggle label={how.label} />}
