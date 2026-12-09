@@ -12,7 +12,7 @@
 import { describe, expect, it } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { Chart, ChartMultiples, chartModel, type ChartProps } from "./Chart";
-import { drawChart, layoutWidth, LABEL_PX, MIN_WIDTH, MONO_CHAR_PX, SSR_WIDTH } from "./chart-draw";
+import { drawChart, layoutWidth, LABEL_PX, MIN_WIDTH, MONO_CHAR_PX, SSR_WIDTH, xLabelIndices } from "./chart-draw";
 import type { Series } from "./chart-logic";
 
 const s = (key: string, extra: Partial<Series> = {}, values = [4, 9, 6, 12, 15]): Series => ({
@@ -170,6 +170,19 @@ describe("🔴 label size does not depend on container width", () => {
     const wide = renderToStaticMarkup(drawChart(chartModel(many), 1800));
     expect(narrow).not.toContain(">W4<");
     expect(wide).toContain(">W4<");
+  });
+
+  it("thins a long axis to every k-th label from the last, not to first and last (v3.20.1)", () => {
+    // 13 months, room for 8: every second label, counted back from the last.
+    const idx = [...xLabelIndices(13, 30, 640)].sort((a, b) => a - b);
+    expect(idx).toEqual([0, 2, 4, 6, 8, 10, 12]);
+    expect(xLabelIndices(13, 30, 640).has(12)).toBe(true);
+    // 12 months: the latest shows, the first may not.
+    expect([...xLabelIndices(12, 30, 640)].sort((a, b) => a - b)).toEqual([1, 3, 5, 7, 9, 11]);
+    // Too narrow for three: first and last, as before.
+    expect([...xLabelIndices(13, 30, 80)].sort((a, b) => a - b)).toEqual([0, 12]);
+    // Fits: every label.
+    expect(xLabelIndices(6, 30, 640).size).toBe(6);
   });
 });
 

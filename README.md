@@ -65,6 +65,10 @@ is the whole surface — no app repo holds a brand value of its own.
 
 ## Changelog
 
+### 3.20.1 (patch)
+
+- Crowded chart x labels thin to every k-th label, counted back from the last (the latest period always shows), at most 8 and never more than fit. They used to drop to first and last only, so a 13-month chart named two months. When fewer than three fit, first and last only, as before. One snapshot updated in `src/backcompat.test.tsx` (12 weekly bars: W2, W4 … W12 instead of W1, W12). Test in `src/chart-pixel-text.test.tsx`.
+
 ### 3.20.0 (minor)
 
 The layout parts the 2027 app rebuilds need: the filter rail, the record drawer, the ledger opener and the page head, plus the 3.19 leftovers and the 3.20 parts. Every new prop defaults off, and every existing call builds unchanged. Two existing behaviors change on purpose (both owner rulings, 8 Dec 2026): a `Ledger detail` row with no editable cell now also expands from a click anywhere on the row, and one-line ledger cells cap at `--ledger-cell-max` so the ellipsis fires (the one snapshot updated in `src/backcompat.test.tsx`). Tests in `src/v320.test.tsx` and `src/adherence.test.ts`.
