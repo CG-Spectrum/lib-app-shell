@@ -258,3 +258,9 @@ export {
 export type { DrawerSize, DrawerPosition, DrawerKeyEvent } from "./drawer-logic";
 export { ExternalLink, markLetters } from "./ExternalLink";
 export type { ExternalLinkProps } from "./ExternalLink";
+export { SensitiveTag, KeyTag } from "./Tag";
+export type { SensitiveTagProps, KeyTagProps } from "./Tag";
+export { NameList, splitNames } from "./NameList";
+export type { NameListProps, NameListSplit } from "./NameList";
+export { capLabel } from "./cap-label";
+export type { CapLabel, CapLabelInput } from "./cap-label";

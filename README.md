@@ -65,6 +65,15 @@ is the whole surface — no app repo holds a brand value of its own.
 
 ## Changelog
 
+### 3.22.0 (minor)
+
+Three parts the Console drew page-local on its access tabs (gap list in the Console 2027 mockups). All new, nothing existing changes. Tests in `src/v322.test.tsx`.
+
+- `SensitiveTag`: a dashed-outline word ("Sensitive") for a key-only permission. A mark, not a status: no tone, glyph or hue, so it never reads as alarm. Says why to assistive tech and on hover.
+- `KeyTag`: a solid hairline `<code>` chip for a literal key (`pay_data.read`), mono at the data size, never uppercased. Solid for a key, dashed for sensitive, so the two differ by shape when they sit side by side.
+- `NameList` and `splitNames`: a one-line list of names for a ledger cell, "Mentor, Pay data approver + 2 more". Never "+ 1 more" when the name is at hand. Every name rides in `title` and an sr-only line; pass `total` when the server sent only the first few.
+- `capLabel({ shown, cap, more | total })`: the capped state for a panel head. `count` for the title ("100+", "1,284") and `note` for the freshness ("First 100 shown"), so the cap is stated above the list instead of under row 100. Fetch cap + 1 rows and pass `more: rows.length > cap`.
+
 ### 3.21.0 (minor)
 
 - `SubNav onNavigate`: pass the router's push (`onNavigate={router.push}`, from the app's own client component) and a tab click switches pages inside the app instead of loading a whole new page. Cmd/ctrl/shift/alt and middle clicks still open a new tab, the last-tab cookie is still written, and the markup is unchanged. Omitted, every tab is a plain page load, as before. ⚠️ With it on, the tab row stays mounted, so anything fetched once on mount (notification badges) must refetch when the path changes. Same click contract as `Breadcrumb onNavigate`; the shared check is `isModifiedClick` in `src/modified-click.ts`. Tests in `src/v321.test.tsx`.
