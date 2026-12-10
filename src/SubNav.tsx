@@ -1,9 +1,10 @@
 /** @jsxRuntime automatic */
 "use client";
 
-import { Fragment } from "react";
+import { Fragment, type MouseEvent } from "react";
 import { rememberTab } from "./last-tab";
 import { badgeText } from "./notifications";
+import { isModifiedClick } from "./modified-click";
 
 /**
  * SubNav — shared left-justified section tab row.
@@ -167,6 +168,7 @@ export function SubNav({
   currentPath,
   rememberSection,
   inline = false,
+  onNavigate,
 }: {
   tabs: SubNavTab[];
   currentPath: string;
@@ -176,7 +178,27 @@ export function SubNav({
   /** Draw the row inside a panel: not sticky, no bottom border, hairline
    *  chips that wrap. For a tab row under the Header leave this off. */
   inline?: boolean;
+  /** Switch tabs inside the app instead of loading a whole new page (v3.21).
+   *  Pass the router's push, e.g. `onNavigate={router.push}` from the app's
+   *  own client component. Plain left-clicks call it; cmd/ctrl/shift/alt and
+   *  middle clicks fall through to the anchor so "open in new tab" works, the
+   *  same contract as Breadcrumb's onNavigate. The last-tab cookie is written
+   *  either way. Omit it and every tab is a plain page load, as before.
+   *
+   *  ⚠️ With it on, the tab row stays mounted across tab changes. Anything
+   *  the app fetched once on mount (notification badges) must refetch when
+   *  the path changes, or it only updates on a full reload. */
+  onNavigate?: (href: string) => void;
 }) {
+  const clickFor = (href: string) =>
+    rememberSection || onNavigate
+      ? (e: MouseEvent<HTMLAnchorElement>) => {
+          if (rememberSection) rememberTab(rememberSection, href);
+          if (!onNavigate || isModifiedClick(e)) return;
+          e.preventDefault();
+          onNavigate(href);
+        }
+      : undefined;
   if (inline) {
     return (
       <nav className="w-full" aria-label="Section navigation">
@@ -191,7 +213,7 @@ export function SubNav({
                 )}
                 <a
                   href={tab.href}
-                  onClick={rememberSection ? () => rememberTab(rememberSection, tab.href) : undefined}
+                  onClick={clickFor(tab.href)}
                   aria-current={active ? "page" : undefined}
                   className={inlineTabClassName(active)}
                 >
@@ -249,11 +271,7 @@ export function SubNav({
               )}
               <a
                 href={tab.href}
-                onClick={
-                  rememberSection
-                    ? () => rememberTab(rememberSection, tab.href)
-                    : undefined
-                }
+                onClick={clickFor(tab.href)}
                 aria-current={active ? "page" : undefined}
                 className={tabClassName(active)}
               >

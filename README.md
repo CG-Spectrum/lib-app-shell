@@ -65,6 +65,10 @@ is the whole surface — no app repo holds a brand value of its own.
 
 ## Changelog
 
+### 3.21.0 (minor)
+
+- `SubNav onNavigate`: pass the router's push (`onNavigate={router.push}`, from the app's own client component) and a tab click switches pages inside the app instead of loading a whole new page. Cmd/ctrl/shift/alt and middle clicks still open a new tab, the last-tab cookie is still written, and the markup is unchanged. Omitted, every tab is a plain page load, as before. ⚠️ With it on, the tab row stays mounted, so anything fetched once on mount (notification badges) must refetch when the path changes. Same click contract as `Breadcrumb onNavigate`; the shared check is `isModifiedClick` in `src/modified-click.ts`. Tests in `src/v321.test.tsx`.
+
 ### 3.20.1 (patch)
 
 - Crowded chart x labels thin to every k-th label, counted back from the last (the latest period always shows), at most 8 and never more than fit. They used to drop to first and last only, so a 13-month chart named two months. When fewer than three fit, first and last only, as before. One snapshot updated in `src/backcompat.test.tsx` (12 weekly bars: W2, W4 … W12 instead of W1, W12). Test in `src/chart-pixel-text.test.tsx`.

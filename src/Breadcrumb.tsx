@@ -1,6 +1,7 @@
 /** @jsxRuntime automatic */
 "use client";
 import { Fragment } from "react";
+import { isModifiedClick } from "./modified-click";
 import {
   type BreadcrumbItem,
   segmentKind,
@@ -66,12 +67,7 @@ export function Breadcrumb({
                   ? (e) => {
                       // Let modified clicks (new tab / new window / middle-click)
                       // use the native anchor; intercept only plain left-clicks.
-                      if (
-                        e.metaKey || e.ctrlKey || e.shiftKey || e.altKey ||
-                        e.button === 1
-                      ) {
-                        return;
-                      }
+                      if (isModifiedClick(e)) return;
                       e.preventDefault();
                       onNavigate(item.href!);
                     }
