@@ -65,6 +65,14 @@ is the whole surface — no app repo holds a brand value of its own.
 
 ## Changelog
 
+### 3.24.0 (minor)
+
+`RecordCard imageKind="video"`: a video still, for a grid of videos (the marketing app's Video library). Tests in `src/v324.test.tsx`. Every existing render is unchanged (backcompat snapshots untouched).
+
+- 16:9, cropped to fill (YouTube's `hqdefault` is 4:3 with the frame letterboxed, so cover removes the bars), full colour: no grade, no scrim, no play overlay. Lazy-loaded. Alt defaults to "", because the title beside it names the video.
+- `imageHref` links the still to the video, out of the tab order and hidden from assistive tech, so the title stays the record's one link.
+- On a video card the name wraps when it is an `ExternalLink` (nowrap for inline use, which ran long titles off the card). Other cards are unchanged; an `ExternalLink` name on them still does not wrap.
+
 ### 3.23.0 (minor)
 
 `FilterForm`: the filter bar as a plain GET form, for a server page whose filters should be the address (the Console's People, Logins, Sign-in log and View log). New part; `Filters` is unchanged. Tests in `src/v323.test.tsx`.
@@ -373,6 +381,8 @@ before any of these changes).
   16:9 well, no grade, crop or overlay, with `credit` rendered `Art · Name`;
   a missing credit is flagged on the card), `"document"` (A4 aspect, contain,
   no grade). `imageAlt` overrides the default alt.
+  `"video"` (v3.24: a video still, 16:9, cover, full colour, no grade; pass
+  `imageHref` to link it to the video).
 - `children`: a body after the fixed slots (a short `dl`, a quote preview, a
   Details disclosure). `actions`: a foot pinned to the bottom of the card.
 - `closed`: the whole card at opacity .55, never strike-through.

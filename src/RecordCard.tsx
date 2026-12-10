@@ -32,8 +32,14 @@ import { DEFAULT_K, gradeFilter, isSuspectK } from "./portrait-grade";
 //             mentor headshots only, MP.07) and no credit. Alt text is
 //             required, because nothing on the card says who is pictured or
 //             what the photo shows; the card flags it when it is missing.
+//   video     (v3.24) a video still, e.g. a YouTube thumbnail: 16:9, cover
+//             (YouTube's hqdefault is 4:3 with the frame letterboxed, so cover
+//             crops the bars), FULL COLOUR, no grade, no scrim, no play-button
+//             overlay. Alt defaults to "": the title beside it names the video.
+//             `imageHref` links the still to the video, kept out of the tab
+//             order so there is one link per record.
 
-export type RecordImageKind = "portrait" | "work" | "document" | "person";
+export type RecordImageKind = "portrait" | "work" | "document" | "person" | "video";
 
 export interface RecordCardProps {
   /** Portrait, work or document image. Only a portrait is graded. */
@@ -52,6 +58,12 @@ export interface RecordCardProps {
    * flags "Alt text missing" without it.
    */
   imageAlt?: string;
+  /**
+   * Where the image links, for `imageKind="video"` (v3.24): the video itself.
+   * The link is hidden from the tab order and assistive tech, so the title
+   * stays the record's one link.
+   */
+  imageHref?: string;
   /** Per-record exposure. Omit when unmeasured — the card will flag it. */
   ev?: number;
   /** object-position, for a portrait that is not centred. */
@@ -88,6 +100,7 @@ export function RecordCard({
   imageKind = "portrait",
   credit,
   imageAlt,
+  imageHref,
   ev,
   objectPosition,
   name,
@@ -113,6 +126,7 @@ export function RecordCard({
       aria-current={selected ? "true" : undefined}
     >
       {image && imageKind === "person" && <PersonImage image={image} alt={imageAlt} objectPosition={objectPosition} />}
+      {image && imageKind === "video" && <VideoStill image={image} alt={imageAlt} href={imageHref} objectPosition={objectPosition} />}
       {image && (imageKind === "work" || imageKind === "document") && (
         <UngradedImage image={image} kind={imageKind} credit={credit} alt={imageAlt} />
       )}
@@ -142,7 +156,10 @@ export function RecordCard({
       )}
 
       <div className="flex min-w-0 flex-col gap-2 p-[var(--density-panel-pad)]">
-        <h4 className="m-0 min-w-0 font-[family-name:var(--brand-display)] text-[22px] leading-none tracking-[-0.02em] text-text">
+        {/* v3.24: on a video card the name (an ExternalLink to the video) wraps.
+            The link is nowrap for inline use, which ran long titles off the
+            card. Video cards only, so every existing render is unchanged. */}
+        <h4 className={`m-0 min-w-0 font-[family-name:var(--brand-display)] text-[22px] leading-none tracking-[-0.02em] text-text${imageKind === "video" ? " [overflow-wrap:anywhere] [&_[data-external]]:items-baseline [&_[data-external]]:whitespace-normal" : ""}`}>
           {name}
         </h4>
 
@@ -200,6 +217,29 @@ function PersonImage({ image, alt, objectPosition }: { image: string; alt?: stri
         </figcaption>
       )}
     </figure>
+  );
+}
+
+/**
+ * A video still (v3.24): 16:9, cropped to fill, full colour. No grade, no
+ * scrim, no play overlay. Linked to the video when `href` is given, out of the
+ * tab order and hidden from assistive tech, because the title is the link.
+ */
+function VideoStill({ image, alt, href, objectPosition }: { image: string; alt?: string; href?: string; objectPosition?: string }) {
+  const img = (
+    // eslint-disable-next-line @next/next/no-img-element -- the package cannot depend on an app's image loader config.
+    <img src={image} alt={alt?.trim() ?? ""} loading="lazy" className="h-full w-full object-cover" style={{ objectPosition }} />
+  );
+  return (
+    <div className="aspect-video w-full max-w-full overflow-hidden bg-surface-3" data-image-kind="video">
+      {href ? (
+        <a href={href} target="_blank" rel="noopener noreferrer" tabIndex={-1} aria-hidden className="block h-full w-full">
+          {img}
+        </a>
+      ) : (
+        img
+      )}
+    </div>
   );
 }
 
