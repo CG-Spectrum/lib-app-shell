@@ -65,6 +65,16 @@ is the whole surface — no app repo holds a brand value of its own.
 
 ## Changelog
 
+### 3.25.0 (minor)
+
+`PickList`: a searchable multi-pick for long filter rows. `FilterForm` now draws a multi row with more than six options with it, in place of the 3.23 chips with "+ n more" (a 68-role list in the People rail was about 3,000px tall and pushed Apply off the page). Tests in `src/v325.test.tsx`; one 3.23 test updated.
+
+- Closed, it is one box with the summary: "Any role", "Mentor", "2 picked · Mentor, Pay data approver" (`FormOptionsRow.none` sets the empty wording).
+- Open, the options sit in a box capped at 280px that scrolls, as the app's square checkboxes (Choice) with counts.
+- With script, a find box at the top narrows the list (any words, any order, case and accents ignored) and the summary follows the ticks live. The find box has no name, so it never lands in the address, and Enter in it does not submit. Hidden options still post.
+- With no script it is a plain details of checkboxes and works the same, minus the find box.
+- Single rows and multi rows of six or fewer are unchanged.
+
 ### 3.24.0 (minor)
 
 `RecordCard imageKind="video"`: a video still, for a grid of videos (the marketing app's Video library). Tests in `src/v324.test.tsx`. Every existing render is unchanged (backcompat snapshots untouched).

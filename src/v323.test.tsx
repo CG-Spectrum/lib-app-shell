@@ -43,10 +43,11 @@ describe("FilterForm markup", () => {
   it("keeps a zero-count option visible and disabled", () => {
     expect(hasEl(html, "input", { name: "kind", value: "student", disabled: "" })).toBe(true);
   });
-  it("puts options past six behind a disclosure, open when one is picked", () => {
-    expect(html).toContain("+ 3 more");
-    expect(html).toMatch(/<details open=""/);
+  it("draws a long multi row as a pick list of named checkboxes, summarising the picks", () => {
+    expect(html).toContain("data-pick-list");
+    expect(html).toContain("Role 7");
     expect(hasEl(html, "input", { type: "checkbox", name: "role", value: "role_7", checked: "" })).toBe(true);
+    expect(hasEl(html, "input", { type: "checkbox", name: "role", value: "role_0" })).toBe(true);
   });
   it("draws the toggle as one checkbox posting 1", () => {
     expect(hasEl(html, "input", { type: "checkbox", name: "left", value: "1" })).toBe(true);
