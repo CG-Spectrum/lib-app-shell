@@ -65,6 +65,16 @@ is the whole surface — no app repo holds a brand value of its own.
 
 ## Changelog
 
+### 3.23.0 (minor)
+
+`FilterForm`: the filter bar as a plain GET form, for a server page whose filters should be the address (the Console's People, Logins, Sign-in log and View log). New part; `Filters` is unchanged. Tests in `src/v323.test.tsx`.
+
+- Server-safe, no script: posts with GET to `action` (default this page), so a filtered view can be bookmarked and shared. One primary Apply button; Enter in the search box submits.
+- Rows: options (single: radio chips with All, or a native select past six; multi: checkbox chips, the rest behind a native "+ n more" disclosure that opens when one of them is picked), `search`, `toggle` (one yes/no chip posting `key=1`) and `dates` (two native date inputs posting `key_from` and `key_to`).
+- Same label column, chip box, summary line and rail layout as `Filters`; the selected state is drawn from `:checked`, so it shows before Apply. Reset goes to the action with only `keep` (hidden values such as the kind tab).
+- Read it back with `paramList`, `paramText`, `paramOn` and `paramDates` (Next's `searchParams` record or a URLSearchParams). Empty values read as absent; a reversed date span is swapped; `paramList(sp, key, allowed)` drops values not offered.
+- 🔴 Option values land in the address and the logs: keys and ids, never names or emails.
+
 ### 3.22.0 (minor)
 
 Three parts the Console drew page-local on its access tabs (gap list in the Console 2027 mockups). All new, nothing existing changes. Tests in `src/v322.test.tsx`.
