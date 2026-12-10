@@ -12,6 +12,7 @@ import {
   type FilterOption,
 } from "./filters-logic";
 import { dateParamNames } from "./filter-params";
+import { PickList } from "./PickList";
 
 // The filter bar as a plain GET form (v3.23), for a server page.
 //
@@ -50,6 +51,8 @@ export interface FormOptionsRow extends RowBase {
   multi?: boolean;
   /** Offer All on a single row. Default true; false for a required choice. */
   all?: boolean;
+  /** A long multi row's closed summary when nothing is picked: "Any role". Default "Any". */
+  none?: string;
 }
 
 /** Free text. Posts `key=<text>`; Enter submits. */
@@ -199,6 +202,13 @@ function OptionsControl({ row, rail }: { row: FormOptionsRow; rail: boolean }) {
     );
   }
 
+  // A multi row with many options is a searchable pick list (v3.25): a
+  // bounded box with a find field, so a 68-role list cannot push Apply off
+  // the page. Plain checkboxes underneath, so it still works with no script.
+  if (many && multi) {
+    return <PickList name={key} label={label} options={options} selected={selected} none={row.none ?? "Any"} block={rail} />;
+  }
+
   const chip = (o: FilterOption) => (
     <Chip
       key={o.value}
@@ -214,12 +224,6 @@ function OptionsControl({ row, rail }: { row: FormOptionsRow; rail: boolean }) {
     </Chip>
   );
 
-  // A multi row with many options shows the first six; the rest sit behind a
-  // native disclosure, open when one of them is picked so a choice is never hidden.
-  const head = many ? options.slice(0, FILTER_COLLAPSE_AFTER) : options;
-  const tail = many ? options.slice(FILTER_COLLAPSE_AFTER) : [];
-  const tailPicked = tail.some((o) => selected.includes(o.value));
-
   return (
     <div className={rail ? "flex min-w-0 flex-col gap-1" : "flex min-w-0 flex-wrap gap-1"} role="group" aria-label={label}>
       {offerAll && (
@@ -227,15 +231,7 @@ function OptionsControl({ row, rail }: { row: FormOptionsRow; rail: boolean }) {
           <span>All</span>
         </Chip>
       )}
-      {head.map(chip)}
-      {tail.length > 0 && (
-        <details open={tailPicked || undefined} className={rail ? "flex flex-col gap-1" : "contents"} data-filter-more="">
-          <summary className="inline-flex h-[30px] cursor-pointer list-none items-center px-2 font-mono text-[11px] text-text-3 hover:text-text [&::-webkit-details-marker]:hidden">
-            + {tail.length} more
-          </summary>
-          <div className={rail ? "flex flex-col gap-1" : "flex flex-wrap gap-1"}>{tail.map(chip)}</div>
-        </details>
-      )}
+      {options.map(chip)}
     </div>
   );
 }
