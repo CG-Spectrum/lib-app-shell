@@ -1,3 +1,4 @@
+import type { Density } from "./density";
 // Pure logic behind UserMenu, extracted for direct unit testing (package
 // tests are logic-only, no DOM rendering; there is no jsdom here).
 
@@ -54,6 +55,24 @@ export function themeToggleLabel(theme: Theme | null): string {
 export function themeToggleAriaLabel(theme: Theme | null): string {
   if (theme === "dark") return "Switch to light mode";
   if (theme === "light") return "Switch to dark mode";
+  return "";
+}
+
+/**
+ * Density toggle label (v3.26): names the view it switches TO, like the theme
+ * toggle. Empty until mount, because the density is settled pre-paint from
+ * the estate cookie and the server cannot know it.
+ */
+export function densityToggleLabel(density: Density | null): string {
+  if (density === "comfortable") return "Compact view";
+  if (density === "compact") return "Comfortable view";
+  return "";
+}
+
+/** Density toggle aria-label: the full "Switch to X view" phrasing. */
+export function densityToggleAriaLabel(density: Density | null): string {
+  if (density === "comfortable") return "Switch to compact view";
+  if (density === "compact") return "Switch to comfortable view";
   return "";
 }
 

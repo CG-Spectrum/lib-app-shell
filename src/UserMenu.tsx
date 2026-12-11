@@ -2,6 +2,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { applyTheme, type Theme } from "./theme";
+import { applyDensity, resolveDensity, type Density } from "./density";
 import {
   applyScale,
   resolveScale,
@@ -15,6 +16,8 @@ import {
   avatarAriaLabel,
   initialsFor,
   signOutUrl,
+  densityToggleAriaLabel,
+  densityToggleLabel,
   themeToggleAriaLabel,
   themeToggleLabel,
   type ProfileLink,
@@ -77,6 +80,9 @@ export function UserMenu({
 }) {
   const [open, setOpen] = useState(false);
   const [theme, setTheme] = useState<Theme | null>(null);
+  // Density (v3.26), null until mount like theme: CHROME_INIT_SCRIPT settles
+  // it pre-paint from the estate cookie.
+  const [density, setDensity] = useState<Density | null>(null);
   // Scale and the width it resolves against. Both null/0 until mount for the
   // same reason as theme: it is settled pre-paint from the cookie by
   // CHROME_INIT_SCRIPT, and the server cannot know it.
@@ -106,6 +112,7 @@ export function UserMenu({
   // after mount, same pattern as the standalone ThemeToggle.
   useEffect(() => {
     setTheme(document.documentElement.dataset.theme === "light" ? "light" : "dark");
+    setDensity(resolveDensity(document.documentElement.dataset.density));
     setScale(resolveScale(document.documentElement.dataset.scale));
     setWidth(window.innerWidth);
   }, []);
@@ -152,6 +159,16 @@ export function UserMenu({
     const next: Theme = theme === "dark" ? "light" : "dark";
     applyTheme(next);
     setTheme(next);
+    setOpen(false);
+  }
+
+  // Compact view (v3.26): one press, estate-wide, like the theme. The cookie
+  // is domain-scoped, so every app opens at the density last chosen in any.
+  function toggleDensity() {
+    if (!density) return;
+    const next: Density = density === "comfortable" ? "compact" : "comfortable";
+    applyDensity(next);
+    setDensity(next);
     setOpen(false);
   }
 
@@ -316,6 +333,16 @@ export function UserMenu({
             className={itemClass}
           >
             {themeToggleLabel(theme)}
+          </button>
+
+          <button
+            type="button"
+            role="menuitem"
+            onClick={toggleDensity}
+            aria-label={densityToggleAriaLabel(density)}
+            className={itemClass}
+          >
+            {densityToggleLabel(density)}
           </button>
 
           {/* Display size. Not a toggle like the theme: there are four rungs
