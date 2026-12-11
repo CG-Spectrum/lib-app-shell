@@ -1,5 +1,7 @@
 import { describe, expect, test } from "vitest";
 import {
+  densityToggleAriaLabel,
+  densityToggleLabel,
   anyLinkIncomplete,
   avatarAriaLabel,
   initialsFor,
@@ -168,4 +170,13 @@ describe("anyLinkIncomplete", () => {
     ];
     expect(anyLinkIncomplete(links)).toBe(true);
   });
+});
+
+
+test("density toggle names the view it switches to (v3.26)", () => {
+  expect(densityToggleLabel("comfortable")).toBe("Compact view");
+  expect(densityToggleLabel("compact")).toBe("Comfortable view");
+  expect(densityToggleLabel(null)).toBe("");
+  expect(densityToggleAriaLabel("comfortable")).toBe("Switch to compact view");
+  expect(densityToggleAriaLabel("compact")).toBe("Switch to comfortable view");
 });
