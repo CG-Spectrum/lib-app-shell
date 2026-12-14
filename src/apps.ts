@@ -31,9 +31,8 @@ export const APPS: AppEntry[] = [
   { key: "leadership", name: "Leadership", url: "https://leadership.cgspectrum.com", description: "Conversion rally dashboard: lead→enrolment, CAC, referrals" },
   { key: "product", name: "Product", url: "https://catalog.cgspectrum.com", description: "Course catalogue, org & policy" },
   { key: "people", name: "People", url: "https://people.cgspectrum.com", description: "Org chart & mentor directory" },
-  // Inside CGSI, the talk and replay library (14 Dec 2026). In the catalogue so its own
-  // header reads "Inside CGSI"; NOT on the floor yet, so no other app shows the tile
-  // until staff launch (FLOOR_APPS + the auth host's composeApps, together).
+  // Inside CGSI, the talk and replay library (catalogue 14 Dec 2026). On the floor: every
+  // staffer holds `library.view` through the `staff` role, and the app checks it itself.
   { key: "inside", name: "Inside CGSI", url: "https://inside.cgspectrum.com", description: "Talks & replays library" },
   { key: "marketing", name: "Marketing", url: "https://marketing.cgspectrum.com", description: "Testimonials & brand" },
   { key: "sales", name: "Sales", url: "https://sales.cgspectrum.com", description: "Funnel & cohort operations" },
@@ -54,7 +53,7 @@ export const APPS: AppEntry[] = [
  * (app-auth src/lib/grants.ts). apps.test.ts asserts every key here has an
  * APPS entry; the auth host's own tests assert the other half.
  */
-export const FLOOR_APPS: readonly string[] = ["home", "product", "people", "scheduling"];
+export const FLOOR_APPS: readonly string[] = ["home", "product", "people", "inside", "scheduling"];
 
 /**
  * Apps the user may open: the floor, plus those granted, plus the current app
