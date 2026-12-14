@@ -50,7 +50,7 @@ describe("visibleApps", () => {
 
   it("APPS canonical order", () => {
     expect(APPS.map((a) => a.key)).toEqual([
-      "home", "leadership", "product", "people", "marketing", "sales", "scheduling", "finance", "partnerships", "cms", "audit", "governance", "launchpad", "admin",
+      "home", "leadership", "product", "people", "inside", "marketing", "sales", "scheduling", "finance", "partnerships", "cms", "audit", "governance", "launchpad", "admin",
     ]);
   });
 

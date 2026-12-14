@@ -31,6 +31,10 @@ export const APPS: AppEntry[] = [
   { key: "leadership", name: "Leadership", url: "https://leadership.cgspectrum.com", description: "Conversion rally dashboard: lead→enrolment, CAC, referrals" },
   { key: "product", name: "Product", url: "https://catalog.cgspectrum.com", description: "Course catalogue, org & policy" },
   { key: "people", name: "People", url: "https://people.cgspectrum.com", description: "Org chart & mentor directory" },
+  // Inside CGSI, the talk and replay library (14 Dec 2026). In the catalogue so its own
+  // header reads "Inside CGSI"; NOT on the floor yet, so no other app shows the tile
+  // until staff launch (FLOOR_APPS + the auth host's composeApps, together).
+  { key: "inside", name: "Inside CGSI", url: "https://inside.cgspectrum.com", description: "Talks & replays library" },
   { key: "marketing", name: "Marketing", url: "https://marketing.cgspectrum.com", description: "Testimonials & brand" },
   { key: "sales", name: "Sales", url: "https://sales.cgspectrum.com", description: "Funnel & cohort operations" },
   { key: "scheduling", name: "Academic Ops", url: "https://academicops.cgspectrum.com", description: "Scheduling, accreditation & policy" },
