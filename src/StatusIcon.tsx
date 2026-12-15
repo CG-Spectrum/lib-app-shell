@@ -132,6 +132,13 @@ export function countText(n: number): string {
   return n > 9 ? "9+" : String(n);
 }
 
+/** The root's effective zoom (display scale), 1 when none or on the server. Internal: for tests. */
+export function rootZoom(): number {
+  if (typeof document === "undefined") return 1;
+  const z = parseFloat(getComputedStyle(document.documentElement).zoom || "1");
+  return Number.isFinite(z) && z > 0 ? z : 1;
+}
+
 /**
  * The hover card is drawn position: fixed beside the icon, portalled to
  * <body>, so a scrolling, clipping or transformed parent (a rail, a Ledger
@@ -142,9 +149,16 @@ export function StatusIcon({ name, tone, label, count, detail, className = "" }:
   const [tip, setTip] = useState<{ x: number; y: number; flip: boolean } | null>(null);
   const open = (e: { currentTarget: HTMLElement }) => {
     const r = e.currentTarget.getBoundingClientRect();
+    // 🔴 Display scale (scale.ts) is `zoom` on <html>. The rect is in zoomed
+    // pixels and the card's left/top are zoomed again, so the card landed
+    // 1.25× off at 125% scale (3.29.2). Divide back to CSS px first.
+    const z = rootZoom();
+    const right = r.right / z;
+    const left = r.left / z;
+    const mid = (r.top + r.height / 2) / z;
     // Right of the icon; to its left when there is no room (a cell near the right edge).
-    const flip = typeof window !== "undefined" && r.right + 290 > window.innerWidth;
-    setTip({ x: flip ? r.left - 8 : r.right + 8, y: r.top + r.height / 2, flip });
+    const flip = typeof window !== "undefined" && right + 290 > window.innerWidth / z;
+    setTip({ x: flip ? left - 8 : right + 8, y: mid, flip });
   };
   const close = () => setTip(null);
   return (
