@@ -19,9 +19,8 @@ describe("StatusIcon", () => {
     for (const name of NAMES) {
       const err = renderToStaticMarkup(<StatusIcon name={name} tone="error" label="x" />);
       const warn = renderToStaticMarkup(<StatusIcon name={name} tone="warning" label="x" />);
-      if (name === "no-data") continue; // a dashed outline by definition: never an error state
-      expect(err, name).toContain('fill="currentColor"');
-      expect(err).not.toBe(warn);
+      expect(err, name).toContain("status-icon-glyph filled");
+      expect(warn, name).not.toContain(" filled");
     }
   });
 

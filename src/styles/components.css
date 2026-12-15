@@ -481,6 +481,18 @@ html[data-density="compact"] .field-unit {
   outline: 2px solid var(--color-accent-mark);
   outline-offset: 2px;
 }
+.status-icon-glyph {
+  display: inline-flex;
+  padding: 2px;
+  border-radius: 0;
+}
+/* error: the tone as a solid square, the shape knocked out in the surface colour. */
+.status-icon-glyph.filled {
+  background: currentColor;
+}
+.status-icon-glyph.filled svg {
+  color: var(--color-surface);
+}
 .status-icon-n {
   font-family: var(--brand-mono);
   font-size: 11px;
