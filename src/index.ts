@@ -36,6 +36,8 @@ export type { SectionProps } from "./Section";
 export { HOW_COUNTED_LABEL, howCountedRegionId, opensFromHash, resolveHowCounted } from "./how-counted-logic";
 export type { HowCounted, HowCountedProp, ResolvedHowCounted } from "./how-counted-logic";
 export { Status, Notice, Delta, deltaTone } from "./Status";
+export { StatusIcon, STATUS_ICON_MEANING } from "./StatusIcon";
+export type { StatusIconName, StatusIconProps } from "./StatusIcon";
 export type { DeltaGoodWhen } from "./Status";
 export { Callout } from "./Callout";
 export type { CalloutProps } from "./Callout";
