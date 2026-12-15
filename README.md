@@ -65,6 +65,10 @@ is the whole surface — no app repo holds a brand value of its own.
 
 ## Changelog
 
+### 3.32.0 (minor)
+
+- `button` and `code` in `base.css` are now inside `@layer base`. Unlayered, `button { font: inherit }` beat every font utility on a `<button>`, so the package `Button` rendered in the body face at its parent's size instead of mono 11px caps (visible wherever the surrounding text is not about 13px, such as a wide `Drawer`). A link `Button` was unaffected. Expect every `<button>` Button to settle at its designed size; a plain `<button>` with no utilities still inherits. Tests in `src/v332.test.tsx`.
+
 ### 3.31.0 (minor)
 
 - `StatusIcon` shapes are now Lucide's (ISC, inlined): 24-unit grid, 2px round strokes. The seven existing names keep their meanings, with new drawings (clipboard-list, calendar-x, user-pen, circle-check, circle-arrow-down, lock, circle-dashed).
