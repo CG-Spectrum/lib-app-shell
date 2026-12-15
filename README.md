@@ -65,6 +65,11 @@ is the whole surface — no app repo holds a brand value of its own.
 
 ## Changelog
 
+### 3.30.0 (minor)
+
+- `FilterDimension.select`: draw a single-pick row as a select whatever its length, in the bar and the rail. For a short row that still costs too much height, such as a rail above a long list. Ignored on a `multi` row.
+- A folding `Panel`'s title now sits beside its − / + button. The head is `justify-between`, so a folded panel with no right-hand items pushed its title to the far right.
+
 ### 3.29.2 (patch)
 
 `StatusIcon`: the hover card allows for display scale (`zoom` on `<html>`, scale.ts). At 125% the card drew 1.25× away from its icon, because the icon's rect is in zoomed pixels and the card's position was zoomed again.
