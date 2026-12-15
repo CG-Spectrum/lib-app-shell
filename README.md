@@ -65,6 +65,10 @@ is the whole surface — no app repo holds a brand value of its own.
 
 ## Changelog
 
+### 3.29.1 (patch)
+
+`StatusIcon`: the hover card is portalled to `<body>`. Inside a transformed parent (Home's rail slot) `position: fixed` was relative to that parent, and the card drew at the bottom of the page instead of beside the icon.
+
 ### 3.29.0 (minor)
 
 `StatusIcon`: a status as a small icon with a hover card, for a cell or rail too narrow for `Status`. The estate's **one** icon set: an app that needs one of these meanings as an icon uses the name here, never its own SVG. Tests in `src/v329.test.tsx`. Nothing existing changes.

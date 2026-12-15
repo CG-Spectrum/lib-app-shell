@@ -1,6 +1,7 @@
 /** @jsxRuntime automatic */
 "use client";
 import { useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import type { StatusTone } from "./Status";
 
 // StatusIcon (v3.29). A status as a small icon, for a cell or a rail too narrow
@@ -132,8 +133,9 @@ export function countText(n: number): string {
 }
 
 /**
- * The hover card is drawn position: fixed beside the icon, so a scrolling or
- * clipping parent (a rail, a Ledger cell) cannot cut it off. It opens on hover
+ * The hover card is drawn position: fixed beside the icon, portalled to
+ * <body>, so a scrolling, clipping or transformed parent (a rail, a Ledger
+ * cell) can neither cut it off nor move it. It opens on hover
  * AND keyboard focus; the icon is focusable for that reason.
  */
 export function StatusIcon({ name, tone, label, count, detail, className = "" }: StatusIconProps) {
@@ -165,16 +167,24 @@ export function StatusIcon({ name, tone, label, count, detail, className = "" }:
           {countText(count)}
         </span>
       )}
-      {tip && (
-        <span
-          className={`status-tip${tip.flip ? " flip" : ""}`}
-          role="tooltip"
-          style={{ left: tip.x, top: tip.y }}
-        >
-          <strong className="status-tip-head">{label}</strong>
-          {detail && <span className="status-tip-body">{detail}</span>}
-        </span>
-      )}
+      {/* 🔴 Portalled to <body> (3.29.1). position: fixed is relative to the
+          viewport only when no ancestor has a transform, filter or
+          containment; Home's rail slot has one, and the 3.29.0 card drew at
+          the bottom of the page instead of beside the icon. The card only
+          exists after a hover or focus, so document is always there. */}
+      {tip &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <span
+            className={`status-tip${tip.flip ? " flip" : ""}`}
+            role="tooltip"
+            style={{ left: tip.x, top: tip.y }}
+          >
+            <strong className="status-tip-head">{label}</strong>
+            {detail && <span className="status-tip-body">{detail}</span>}
+          </span>,
+          document.body,
+        )}
     </span>
   );
 }
