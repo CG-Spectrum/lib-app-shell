@@ -50,6 +50,14 @@ describe("CalendarMonth", () => {
     />,
   );
 
+  it("marks today with the word, not the accent alone", () => {
+    expect(out).toMatch(/aria-current="date"[^>]*>7<span[^>]*>Today<\/span>/);
+  });
+
+  it("gives the weekend narrower columns", () => {
+    expect(out).toContain("repeat(5, minmax(0, 1fr)) repeat(2, minmax(0, 0.6fr))");
+  });
+
   it("the block carries a status as glyph and word", () => {
     expect(out).toContain("Live");
     expect(out).toContain("●");
@@ -64,10 +72,6 @@ describe("CalendarMonth", () => {
   it("names the type in text and uses no event-type hue", () => {
     expect(out).toContain("Live event");
     expect(out).not.toMatch(/--color-cat|--color-(animation|gamedesign|digitalart)/);
-  });
-
-  it("today is marked in text and for assistive tech", () => {
-    expect(out).toMatch(/aria-current="date">7<span class="sr-only"> \(today\)/);
   });
 
   it("neighbouring-month days dim; context lines render muted", () => {

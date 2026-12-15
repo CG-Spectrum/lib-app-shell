@@ -256,7 +256,11 @@ export interface CalendarMonthProps {
  * unless SELECTED (the accent's job), name in paper, type named in text, and a
  * status slot with glyph and word. ⛔ No event-type hue (Jeremy, 21 Oct 2026).
  * Days of the neighbouring months dim; today takes the accent on its number,
- * the current item and the only standing green on the grid.
+ * the current item and the only standing green on the grid. v3.33: today ALSO
+ * says "Today" and carries a 2px rule across its top, so it is found by word
+ * and shape, never by the accent alone (colour-blind readers). Saturday and
+ * Sunday are narrower columns: they are mostly empty, and the room goes to
+ * the weekdays' titles.
  */
 export function CalendarMonth({
   month,
@@ -276,7 +280,17 @@ export function CalendarMonth({
 
   return (
     <div className={`min-w-0 overflow-x-auto ${className}`}>
-      <div className="grid min-w-[640px] grid-cols-7 gap-px bg-border" role="group" aria-label={month}>
+      <div
+        className="grid min-w-[640px] gap-px bg-border"
+        style={{
+          gridTemplateColumns:
+            weekStartsOn === 1
+              ? "repeat(5, minmax(0, 1fr)) repeat(2, minmax(0, 0.6fr))"
+              : "minmax(0, 0.6fr) repeat(5, minmax(0, 1fr)) minmax(0, 0.6fr)",
+        }}
+        role="group"
+        aria-label={month}
+      >
         {weekdayLabels(weekStartsOn).map((d) => (
           <div
             key={d}
@@ -295,14 +309,16 @@ export function CalendarMonth({
             <div
               key={date}
               data-date={date}
-              className={`min-h-[96px] min-w-0 bg-surface p-2 ${inMonth ? "" : "opacity-45"}`}
+              className={`min-h-[96px] min-w-0 bg-surface p-2 ${inMonth ? "" : "opacity-45"} ${
+                isToday ? "shadow-[inset_0_2px_0_var(--color-accent-mark)]" : ""
+              }`}
             >
               <div
                 className={`mb-1 font-mono text-[11px] font-medium tabular-nums ${isToday ? "text-accent" : "text-text-3"}`}
                 aria-current={isToday ? "date" : undefined}
               >
                 {Number(date.slice(8))}
-                {isToday && <span className="sr-only"> (today)</span>}
+                {isToday && <span className="ml-2 uppercase tracking-[0.14em] text-text-2">Today</span>}
               </div>
               {(ctxByDate.get(date) ?? []).map((c) => (
                 <div key={c} className="truncate text-[11px] leading-tight text-text-3">
