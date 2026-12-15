@@ -9,37 +9,37 @@ import { APPS, FLOOR_APPS, visibleApps, adminEntryFor } from "./apps";
 describe("visibleApps", () => {
   it("staff (product only) sees the floor and nothing else", () => {
     expect(visibleApps(APPS, ["product"], "product").map((a) => a.key)).toEqual([
-      "home", "product", "people", "scheduling",
+      "home", "product", "people", "inside", "scheduling",
     ]);
   });
 
   it("leadership sees its grants and the floor, not cms", () => {
     expect(
       visibleApps(APPS, ["product", "audit", "scheduling", "sales"], "audit").map((a) => a.key),
-    ).toEqual(["home", "product", "people", "sales", "scheduling", "audit"]);
+    ).toEqual(["home", "product", "people", "inside", "sales", "scheduling", "audit"]);
   });
 
   it("a cms grant adds cms on top of the rest", () => {
     expect(
       visibleApps(APPS, ["product", "audit", "scheduling", "sales", "cms"], "cms").map((a) => a.key),
-    ).toEqual(["home", "product", "people", "sales", "scheduling", "cms", "audit"]);
+    ).toEqual(["home", "product", "people", "inside", "sales", "scheduling", "cms", "audit"]);
   });
 
   it("always includes the current app even when not granted", () => {
     expect(visibleApps(APPS, ["product"], "audit").map((a) => a.key)).toEqual([
-      "home", "product", "people", "scheduling", "audit",
+      "home", "product", "people", "inside", "scheduling", "audit",
     ]);
   });
 
   it("ignores unknown grant keys", () => {
     expect(visibleApps(APPS, ["product", "bogus"], "product").map((a) => a.key)).toEqual([
-      "home", "product", "people", "scheduling",
+      "home", "product", "people", "inside", "scheduling",
     ]);
   });
 
   it("user with no grants still sees the current app", () => {
     expect(visibleApps(APPS, [], "audit").map((a) => a.key)).toEqual([
-      "home", "product", "people", "scheduling", "audit",
+      "home", "product", "people", "inside", "scheduling", "audit",
     ]);
   });
 
@@ -72,7 +72,7 @@ describe("visibleApps", () => {
   // holds a grant that renders no tile and the app is unreachable from the
   // launcher. `home` was exactly that case until 2026-09-24.
   it("every floor key the auth host composes has a launcher entry", () => {
-    const FLOOR = ["home", "product", "people", "scheduling"];
+    const FLOOR = ["home", "product", "people", "inside", "scheduling"];
     for (const key of FLOOR) {
       const entry = APPS.find((a) => a.key === key);
       expect(entry, `floor key "${key}" has no APPS entry — it would render no tile`).toBeDefined();
@@ -80,9 +80,9 @@ describe("visibleApps", () => {
     }
   });
 
-  it("a staffer with only the floor sees all four floor tiles", () => {
+  it("a staffer with only the floor sees all five floor tiles", () => {
     expect(visibleApps(APPS, ["home", "product", "people", "scheduling"], "home").map((a) => a.key)).toEqual([
-      "home", "product", "people", "scheduling",
+      "home", "product", "people", "inside", "scheduling",
     ]);
   });
 });
@@ -125,7 +125,7 @@ describe("visibleApps and the floor", () => {
   // 🔴 Mirrors the auth host's composeApps floor. If that list changes, this
   // fails and tells you which half is out of step.
   it("the floor it unions is the floor the auth host composes", () => {
-    expect([...FLOOR_APPS].sort()).toEqual(["home", "people", "product", "scheduling"]);
+    expect([...FLOOR_APPS].sort()).toEqual(["home", "inside", "people", "product", "scheduling"]);
     for (const f of FLOOR_APPS) {
       expect(APPS.find((a) => a.key === f), `floor key "${f}" has no APPS entry`).toBeDefined();
     }
