@@ -65,6 +65,10 @@ is the whole surface — no app repo holds a brand value of its own.
 
 ## Changelog
 
+### 3.29.2 (patch)
+
+`StatusIcon`: the hover card allows for display scale (`zoom` on `<html>`, scale.ts). At 125% the card drew 1.25× away from its icon, because the icon's rect is in zoomed pixels and the card's position was zoomed again.
+
 ### 3.29.1 (patch)
 
 `StatusIcon`: the hover card is portalled to `<body>`. Inside a transformed parent (Home's rail slot) `position: fixed` was relative to that parent, and the card drew at the bottom of the page instead of beside the icon.
