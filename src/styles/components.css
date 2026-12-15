@@ -521,3 +521,10 @@ html[data-density="compact"] .field-unit {
   flex-direction: column;
   gap: 2px;
 }
+
+/* A folding panel's title sits beside its − / + button (v3.30). The head is
+   justify-between, so with only the button and the title the title was pushed
+   to the far right. */
+[data-panel-head] > h3 {
+  margin-right: auto;
+}

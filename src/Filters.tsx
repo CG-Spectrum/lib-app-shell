@@ -46,6 +46,12 @@ export interface FilterDimension {
   selected: string[];
   multi?: boolean;
   /**
+   * Draw this single-pick row as a select whatever its length (v3.30), in
+   * the bar and the rail. For a short row that still costs too much height
+   * (a rail above a long list). Ignored on a `multi` row.
+   */
+  select?: boolean;
+  /**
    * Offer "All" (v3.20). Default true. `false` for a required single
    * choice (a term, a grain, a currency): no All chip or option, and
    * clicking the selected option keeps it rather than clearing the row.
@@ -191,7 +197,7 @@ function FilterRow({
   onChange: (key: string, selected: string[]) => void;
 }) {
   const { key, label, options, selected, multi = false } = dimension;
-  const collapse = shouldCollapse(options.length);
+  const collapse = (!multi && dimension.select === true) || shouldCollapse(options.length);
   const offerAll = multi || dimension.all !== false;
 
   return (
@@ -307,7 +313,7 @@ function RailOptionRow({
 
   // A single-pick row over six options keeps the bar's select (a select loses
   // nothing for a single pick); a multi row never does.
-  if (!multi && shouldCollapse(options.length)) {
+  if (!multi && (dimension.select === true || shouldCollapse(options.length))) {
     return (
       <RailRow label={label}>
         <select
