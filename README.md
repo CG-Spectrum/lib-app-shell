@@ -65,6 +65,24 @@ is the whole surface — no app repo holds a brand value of its own.
 
 ## Changelog
 
+### 3.29.0 (minor)
+
+`StatusIcon`: a status as a small icon with a hover card, for a cell or rail too narrow for `Status`. The estate's **one** icon set: an app that needs one of these meanings as an icon uses the name here, never its own SVG. Tests in `src/v329.test.tsx`. Nothing existing changes.
+
+| Name | Shape | Means |
+| --- | --- | --- |
+| `roll` | clipboard | Attendance (a roll) not filed for a past lesson |
+| `availability` | calendar with ! | Availability not filed |
+| `profile` | person | Profile incomplete |
+| `on-target` | circle with tick | On target |
+| `below-target` | circle with down arrow | Below target |
+| `closed` | padlock | Closed or finished |
+| `no-data` | dashed circle | Nothing recorded yet |
+
+- Status's rule (glyph and word, colour third) is kept by other means: **shape** says what it is, **fill** says how bad (error is drawn filled, every other tone in outline), the **word** is the required `label` (the accessible name and the card's head), and a `count` rides beside the icon in text (9+ above nine).
+- Hover or keyboard focus opens the card: `label` as its head, optional `detail` under it. It is `position: fixed` beside the icon (flipping left near the right edge), so a scrolling rail or a Ledger cell cannot clip it. Hairline, no shadow.
+- ⛔ Do not reuse a shape for a second meaning or add an app-local icon for one of these. A new meaning gets a new name here.
+
 ### 3.25.0 (minor)
 
 `PickList`: a searchable multi-pick for long filter rows. `FilterForm` now draws a multi row with more than six options with it, in place of the 3.23 chips with "+ n more" (a 68-role list in the People rail was about 3,000px tall and pushed Apply off the page). Tests in `src/v325.test.tsx`; one 3.23 test updated.
