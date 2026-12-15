@@ -65,6 +65,12 @@ is the whole surface — no app repo holds a brand value of its own.
 
 ## Changelog
 
+### 3.31.0 (minor)
+
+- `StatusIcon` shapes are now Lucide's (ISC, inlined): 24-unit grid, 2px round strokes. The seven existing names keep their meanings, with new drawings (clipboard-list, calendar-x, user-pen, circle-check, circle-arrow-down, lock, circle-dashed).
+- New names: `academic`, `withdrawal`, `past-due`, `absence`, `extension`, `last-opened`, `risk`, `register`, `grade` (student signals and risk), and `u18`, `lss`, `rpl`, `consent`, `returning`, Academic Ops' student flags with its exact paths, so a flag looks the same in every app. Academic Ops can move `FlagBadges` onto these.
+- `error` is now a solid square in the tone with the shape knocked out (it was a filled outer shape). Every other tone is the outline. Tests in `src/v331.test.tsx`.
+
 ### 3.30.0 (minor)
 
 - `FilterDimension.select`: draw a single-pick row as a select whatever its length, in the bar and the rail. For a short row that still costs too much height, such as a rail above a long list. Ignored on a `multi` row.
