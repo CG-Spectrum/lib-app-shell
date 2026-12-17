@@ -65,6 +65,10 @@ is the whole surface — no app repo holds a brand value of its own.
 
 ## Changelog
 
+### 3.34.0 (minor)
+
+- `HScroll` (and so `Ledger wide topScrollbar`): the bottom scrollbar now floats. It sticks to the foot of the window while any of the table is on screen and comes to rest under the table at its end, so a long table can be scrolled sideways from wherever the reader is. The table's own bar is hidden while it overflows, so there are two bars, not three; the top mirror is unchanged. Asked for on Academic Ops' onboarding and admissions boards. Tests in `src/v334.test.tsx`.
+
 ### 3.32.0 (minor)
 
 - `button` and `code` in `base.css` are now inside `@layer base`. Unlayered, `button { font: inherit }` beat every font utility on a `<button>`, so the package `Button` rendered in the body face at its parent's size instead of mono 11px caps (visible wherever the surrounding text is not about 13px, such as a wide `Drawer`). A link `Button` was unaffected. Expect every `<button>` Button to settle at its designed size; a plain `<button>` with no utilities still inherits. Tests in `src/v332.test.tsx`.
@@ -183,7 +187,7 @@ The layout parts the 2027 app rebuilds need: the filter rail, the record drawer,
 - `LedgerRow.subtotal`: full ink, medium weight, a strong rule above, no opener; several per table. `total` stays the one grand total.
 - `wrap`: prose cells wrap, mono and numeric cells stay on one line, for narrow panels.
 - Truncate fix: one-line cells take `max-width: var(--ledger-cell-max)` (320px) unless the column has a `width`, so the ellipsis fires in auto-layout tables. Apps can drop local `max-w-[56ch]` workarounds.
-- `wide topScrollbar`: a mirrored scrollbar above a wide table (`HScroll`), shown only while it overflows.
+- `wide topScrollbar`: a mirrored scrollbar above a wide table and a floating one at the foot of the window (`HScroll`), shown only while it overflows.
 
 **PageHead**: crumb (Breadcrumb items or a node), the title in the display face at 40 with its full stop added to plain text (`titleWithStop`), the notched bar, the lede, and an `aside` slot for route tabs.
 
