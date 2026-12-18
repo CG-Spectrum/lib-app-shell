@@ -72,7 +72,7 @@ export interface ComboboxProps {
   /** Adds the word "required" after the label and `required` on the control. */
   required?: boolean;
   disabled?: boolean;
-  /** Extra ids to describe the control, joined after the error and hint. */
+  /** Extra ids to describe the control, read before the error and hint (Field joins them that way). */
   "aria-describedby"?: string;
   className?: string;
 }
