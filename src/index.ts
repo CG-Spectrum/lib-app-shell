@@ -279,3 +279,16 @@ export { paramList, paramText, paramOn, paramDates, dateParamNames } from "./fil
 export type { FilterParamSource } from "./filter-params";
 export { PickList, pickSummary, pickMatches } from "./PickList";
 export type { PickListProps } from "./PickList";
+export { Combobox } from "./Combobox";
+export type { ComboboxProps } from "./Combobox";
+export {
+  comboboxLabel,
+  comboboxFilter,
+  comboboxGroups,
+  comboboxVisible,
+  comboboxInit,
+  comboboxStep,
+  comboboxHandlesKey,
+  comboboxMove,
+} from "./combobox-logic";
+export type { ComboboxOption, ComboboxGroup, ComboboxState, ComboboxEvent, ComboboxKey } from "./combobox-logic";
