@@ -65,6 +65,23 @@ is the whole surface — no app repo holds a brand value of its own.
 
 ## Changelog
 
+### 3.35.0 (minor)
+
+`Combobox`: a single-pick searchable list, for one value out of a long list in a write form. Asked for by Home's bursary scoring form (country or region, about 100 median-income rows). Not `PickList`, which stays the multi-pick for filter forms. Tests in `src/combobox-logic.test.ts` and `src/v335.test.tsx`. Nothing existing changes.
+
+```tsx
+<Combobox id="country" name="country" label="Country or region" required
+  options={rows.map((r) => ({ value: r.code, label: r.name, group: r.region, disabled: !r.approved, reason: "Waiting for approval" }))}
+  defaultValue={saved?.country} />
+```
+
+- Its own field (label, `hint`, `error` behind ✕, the word "required"), through `Field`. `value` / `onChange(value | null)` controlled, or `defaultValue` for a server form.
+- Opens on focus, ↓ or typing, and lists every option under its group headings in the given order. Typing narrows with `pickMatches` (any words, any order, case and accents ignored); `pickMatches` now lives in `pick-logic.ts` and `PickList` re-exports it unchanged.
+- ↓ / ↑ walk enabled rows only, Home / End jump, Enter picks, a click picks. Escape and blur put the committed label back and change nothing. Empty the box and press Enter to clear.
+- Disabled rows show, cannot be picked, and say why (`reason`). The committed row carries ✓; the keyboard row a 3px inside rule as well as the tint.
+- ARIA 1.2 combobox: `role=combobox` with `aria-expanded`, `aria-controls`, `aria-activedescendant`; `role=listbox` of `role=option` rows with `aria-selected` and `aria-disabled`; headings label their `role=group`. The list is capped at 280px and scrolls inside itself.
+- With no script it is a native `<select>` with `<optgroup>`s and disabled options, same name and id. Script swaps it for the combobox, which posts through a hidden input; the text box has no name.
+
 ### 3.34.0 (minor)
 
 - `HScroll` (and so `Ledger wide topScrollbar`): the bottom scrollbar now floats. It sticks to the foot of the window while any of the table is on screen and comes to rest under the table at its end, so a long table can be scrolled sideways from wherever the reader is. The table's own bar is hidden while it overflows, so there are two bars, not three; the top mirror is unchanged. Asked for on Academic Ops' onboarding and admissions boards. Tests in `src/v334.test.tsx`.

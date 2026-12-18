@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import type { FilterOption } from "./filters-logic";
 import { Checkbox } from "./Choice";
+import { pickMatches } from "./pick-logic";
 
 // A searchable multi-pick for a long option list inside a GET form (v3.25):
 // "Roles: 2 picked · Mentor, Pay data approver". FilterForm draws a multi row
@@ -45,15 +46,8 @@ export function pickSummary(labels: readonly string[], none = "Any"): string {
   return `${labels.length} picked · ${labels.join(", ")}`;
 }
 
-/** Does an option match the find box? Case- and accent-insensitive, any word order. */
-export function pickMatches(label: string, query: string): boolean {
-  const fold = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
-  const hay = fold(label);
-  return fold(query)
-    .split(/\s+/)
-    .filter(Boolean)
-    .every((w) => hay.includes(w));
-}
+// The find-box match lives in pick-logic.ts (3.35), shared with Combobox.
+export { pickMatches };
 
 export function PickList({ name, label, options, selected, none = "Any", block = false }: PickListProps) {
   const id = useId();
