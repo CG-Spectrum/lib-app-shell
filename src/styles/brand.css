@@ -737,7 +737,7 @@ html[data-theme="light"] {
    which is layout, not colour.
 
    Values signed off visually by the owner, 21 Dec 2026. The only new hexes
-   in the palette are slate's bad #ff9a92 and info #93b8ff: the dark #ff4d4d
+   in the palette are slate's bad #ff8ca8 and info #93b8ff: the dark #ff4d4d
    and #7aa7ff do not clear 4.5:1 on the #3d4342 panel.
 
    Families. dim, slate and hc-dark are DARK-family: they inherit every
@@ -789,10 +789,10 @@ html[data-theme="dim"] {
 
 /* Slate: a mid-grey ground. The lightest dark-family theme, so the dark red
    and blue would fail AA here and take lighter shades.
-   ⚠️ CVD: bad #ff9a92 against good #a8d08d measures CIEDE2000 2.0 under
-   deuteranopia (Machado 2009, severity 1), against a worst pair of 10.1 in
-   the dark set. Signed off as is; the glyph and the word carry status, which
-   is rule 5. See the PR for the measured alternative. */
+   CVD: bad is the rosier #ff8ca8 (4.60:1 on the panel), chosen by the owner
+   on 21 Dec 2026 over #ff9a92, which measured CIEDE2000 2.0 against good
+   #a8d08d under deuteranopia (Machado 2009, severity 1). #ff8ca8 lifts the
+   worst pair to 9.8, level with the dark set's 10.1. */
 html[data-theme="slate"] {
   --color-bg: #2b3130;
   --color-surface: #3d4342;
@@ -810,9 +810,9 @@ html[data-theme="slate"] {
 
   --color-good: #a8d08d;
   --color-warn: #f5b74a;
-  --color-bad: #ff9a92;
-  --color-bad-border: rgba(255, 154, 146, 0.4);
-  --color-bad-tint: rgba(255, 154, 146, 0.10);
+  --color-bad: #ff8ca8;
+  --color-bad-border: rgba(255, 140, 168, 0.4);
+  --color-bad-tint: rgba(255, 140, 168, 0.10);
   --color-info: #93b8ff;
   --color-info-border: rgba(147, 184, 255, 0.4);
   --color-attention: #f5b74a;

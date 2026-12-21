@@ -120,13 +120,10 @@ describe("series ramps hold the ΔE floor on every theme", () => {
      set     worst pair            ΔE2000
      dark    good/warn, protan     10.1
      light   warn/bad, deutan       6.0
-     slate   good/bad, deutan       2.0   ← below both; see brand.css
+     slate   warn/bad, tritan       9.8
 
-   ⚠️ slate's 2.0 is the number to argue with. Under deuteranopia its good
-   #a8d08d and bad #ff9a92 are close to one colour. A bad shade of #ff8ca8
-   clears 4.5:1 on #3d4342 (4.60) and lifts slate's worst pair to 9.8, level
-   with the dark set; it is a rosier red. Not applied: the signed-off value
-   stands until the owner chooses. */
+   slate's bad is #ff8ca8, chosen over #ff9a92 (good/bad 2.0 under
+   deuteranopia, close to one colour). */
 const STATUS = ["--color-good", "--color-warn", "--color-bad", "--color-info"] as const;
 
 function worstStatusPair(theme: Theme): { dE: number; pair: string; vision: Vision } {
@@ -150,31 +147,17 @@ describe("status hues under CVD simulation", () => {
     ["dim", 10],
     ["hc-dark", 10],
     ["hc-light", 6],
-    ["slate", 2],
+    ["slate", 9.5],
   ] as const)("%s: worst pair stays at or above ΔE %d", (theme, floor) => {
     const w = worstStatusPair(theme);
     expect(w.dE, `${theme} ${w.pair} ${w.vision} ${w.dE.toFixed(2)}`).toBeGreaterThanOrEqual(floor);
   });
 
-  test("slate's worst pair is good/bad under deuteranopia, and below the dark set's worst", () => {
-    const slate = worstStatusPair("slate");
-    const dark = worstStatusPair("dark");
-    expect(slate.pair).toBe("--color-good/--color-bad");
-    expect(slate.vision).toBe("deutan");
-    expect(slate.dE).toBeLessThan(dark.dE);
+  test("slate's good and bad stay apart under deuteranopia", () => {
+    const tokens = tokensFor("slate");
+    expect(deltaE(hex(tokens, "--color-good"), hex(tokens, "--color-bad"), "deutan")).toBeGreaterThan(9.5);
   });
 
-  test("the proposed alternative clears AA on slate and matches the dark set", () => {
-    const tokens = tokensFor("slate");
-    const alt = "#ff8ca8";
-    expect(contrast(alt, hex(tokens, "--color-surface"))).toBeGreaterThanOrEqual(4.5);
-    const worst = Math.min(
-      ...["--color-good", "--color-warn", "--color-info"].flatMap((k) =>
-        VISIONS.map((v) => deltaE(alt, hex(tokens, k), v)),
-      ),
-    );
-    expect(worst).toBeGreaterThan(9.5);
-  });
 });
 
 describe("color-math agrees with the numbers already in brand.css", () => {
