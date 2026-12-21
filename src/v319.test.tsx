@@ -265,7 +265,9 @@ describe("Ledger group headings", () => {
 describe("dark-theme contrast tokens", () => {
   const lightAt = brandCss.search(/^html\[data-theme="light"\]\s*\{/m);
   const dark = brandCss.slice(brandCss.indexOf("@theme static"), lightAt);
-  const light = brandCss.slice(lightAt);
+  // Bounded at the portal themes (v3.36): hc-light restates the light values
+  // below them, and an unbounded slice would count it as a third light block.
+  const light = brandCss.slice(lightAt, brandCss.indexOf("── Portal themes (v3.36)"));
 
   it("--color-text-3 lifts to #a19f98 in dark and stays #5b6160 in light", () => {
     expect(dark).toMatch(/--color-text-3:\s*#a19f98;/);

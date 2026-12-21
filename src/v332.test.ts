@@ -50,7 +50,7 @@ describe("base.css layering 3.32", () => {
   it("the only unlayered rules left are the document, the reset and the scoped form controls", () => {
     for (const sel of top) {
       if (sel.startsWith("@")) continue;
-      const ok = sel.split(",").every((s) => /^(\*|html|body|html\[data-theme="light"\]( body)?|main [a-z])/.test(s.trim()));
+      const ok = sel.split(",").every((s) => /^(\*|html|body|html\[data-theme="(hc-)?light"\]( body)?|main [a-z])/.test(s.trim()));
       expect(ok, sel).toBe(true);
     }
   });
