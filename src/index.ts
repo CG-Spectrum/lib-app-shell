@@ -13,8 +13,22 @@ export { SearchBar } from "./SearchBar";
 export { visibleResults, groupByApp } from "./searchbar-logic";
 export type { SearchResult, SearchResultApp } from "./searchbar-logic";
 export { ThemeToggle } from "./ThemeToggle";
-export { THEME_INIT_SCRIPT, THEME_COOKIE, resolveTheme, applyTheme } from "./theme";
-export type { Theme } from "./theme";
+export {
+  THEME_INIT_SCRIPT,
+  THEME_COOKIE,
+  THEMES,
+  THEME_CHOICES,
+  THEME_LABELS,
+  resolveTheme,
+  applyTheme,
+  isTheme,
+  isLightTheme,
+  themeChoiceFromCookie,
+  readThemeCookie,
+  themeCookieString,
+  clearThemeCookieString,
+} from "./theme";
+export type { Theme, ThemeChoice } from "./theme";
 export { LAST_TAB_COOKIE, parseLastTabCookie, resolveLastTab, lastTabCookieString, rememberTab } from "./last-tab";
 export { parseNotificationPayload, badgeText, loadEstateCounts, NOTIFY_TTL_MS } from "./notifications";
 export type { AppNotifications } from "./notifications";

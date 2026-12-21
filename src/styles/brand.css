@@ -9,6 +9,8 @@
    Structure:
      @theme                      dark values (the default) + non-colour tokens
      html[data-theme="light"]    light overrides for EVERY colour token above
+     html[data-theme="dim" | "slate" | "hc-dark" | "hc-light"]
+                                 portal themes (v3.36), at the foot of the file
 
    ⚠️ Every colour declared in @theme must also appear in the light block.
    A token that exists in only one of the two renders a dark panel on a white
@@ -725,4 +727,178 @@ html[data-theme="light"] {
   --color-ledger-head: transparent;
   --color-ledger-head-pinned: var(--color-surface);
   }
+}
+
+
+/* ── Portal themes (v3.36) ──────────────────────────────────────────────────
+   Four more grounds, picked per person from UserMenu and carried in the same
+   cgsi-theme estate cookie. Token overrides only, and only of tokens that
+   already exist: no theme adds a name, and none redeclares --panel-gap,
+   which is layout, not colour.
+
+   Values signed off visually by the owner, 21 Dec 2026. The only new hexes
+   in the palette are slate's bad #ff8ca8 and info #93b8ff: the dark #ff4d4d
+   and #7aa7ff do not clear 4.5:1 on the #3d4342 panel.
+
+   Families. dim, slate and hc-dark are DARK-family: they inherit every
+   @theme token they do not restate (accent-ink, hover, heat, track, chips,
+   scrims), and keep the dark color-scheme. hc-light is LIGHT-family: it
+   restates every token the light block does, because inheriting a dark value
+   on a white ground is the dark-panel-on-white bug the header warns about.
+   brand-tokens.test.ts holds it to that. isLightTheme() in theme.ts and the
+   color-scheme rule in base.css are the two other places that know which
+   family a theme is in.
+
+   Chosen here rather than signed off, and so the first thing to look at if a
+   theme reads wrong:
+   - --color-border-strong one step up the grey ramp from each theme's border;
+   - --color-edge, the panel's 1px edge, between surface and border;
+   - --color-series-1..3 per ground, picked from palette greys against the
+     same CIEDE2000 floor of 15 across normal, protan, deutan and tritan that
+     the dark and light ramps were held to (theme-contrast.test.ts measures);
+   - --color-surface-3, the well, one step below the ground.
+
+   Every theme is tested for 4.5:1 on surface and surface-2 for text, text-2,
+   text-3, accent as text and the four status hues (theme-contrast.test.ts).
+   ──────────────────────────────────────────────────────────────────────── */
+
+/* Dim: the dark theme one step up and softer, for long sessions. The panel
+   takes the dark theme's surface-2 and the text steps back one grey. Series
+   stay the dark ramp: it was chosen against #1b2120, which is this panel. */
+html[data-theme="dim"] {
+  --color-bg: #131919;
+  --color-surface: #1b2120;
+  --color-surface-2: #1b2120;
+  --color-surface-3: #0d1110;
+  --color-border: #3d4342;
+  --color-border-strong: #5b6160;
+  --color-edge: #2b3130;
+
+  --color-text: #cacdc6;
+  --color-text-2: #b9b6ae;
+  --color-text-3: #8f8f8b;
+
+  --color-accent: #44d62c;
+
+  --color-good: #a8d08d;
+  --color-warn: #f5b74a;
+  --color-bad: #ff4d4d;
+  --color-info: #7aa7ff;
+  --color-attention: #f5b74a;
+}
+
+/* Slate: a mid-grey ground. The lightest dark-family theme, so the dark red
+   and blue would fail AA here and take lighter shades.
+   CVD: bad is the rosier #ff8ca8 (4.60:1 on the panel), chosen by the owner
+   on 21 Dec 2026 over #ff9a92, which measured CIEDE2000 2.0 against good
+   #a8d08d under deuteranopia (Machado 2009, severity 1). #ff8ca8 lifts the
+   worst pair to 9.8, level with the dark set's 10.1. */
+html[data-theme="slate"] {
+  --color-bg: #2b3130;
+  --color-surface: #3d4342;
+  --color-surface-2: #3d4342;
+  --color-surface-3: #1b2120;
+  --color-border: #5b6160;
+  --color-border-strong: #858781;
+  --color-edge: #4f514b;
+
+  --color-text: #e9e6df;
+  --color-text-2: #cacdc6;
+  --color-text-3: #b9b6ae;
+
+  --color-accent: #44d62c;
+
+  --color-good: #a8d08d;
+  --color-warn: #f5b74a;
+  --color-bad: #ff8ca8;
+  --color-bad-border: rgba(255, 140, 168, 0.4);
+  --color-bad-tint: rgba(255, 140, 168, 0.10);
+  --color-info: #93b8ff;
+  --color-info-border: rgba(147, 184, 255, 0.4);
+  --color-attention: #f5b74a;
+
+  /* The dark ramp's step 3 (#4f514b) is 1.2:1 on this panel, invisible.
+     Worst adjacent ΔE 17.0; 10.1 / 5.0 / 2.3:1 on #3d4342. */
+  --color-series-1: #ffffff;
+  --color-series-2: #b9b6ae;
+  --color-series-3: #767872;
+}
+
+/* High contrast dark: the darkest ground, white text and a visible edge on
+   every panel. All three series steps clear 3:1 here, which no other dark
+   ground manages. */
+html[data-theme="hc-dark"] {
+  --color-bg: #030908;
+  --color-surface: #0d1110;
+  --color-surface-2: #131919;
+  --color-surface-3: #030908;
+  --color-border: #858781;
+  --color-border-strong: #b9b6ae;
+  --color-edge: #5b6160;
+
+  --color-text: #ffffff;
+  --color-text-2: #e9e6df;
+  --color-text-3: #cacdc6;
+
+  --color-accent: #44d62c;
+
+  --color-good: #a8d08d;
+  --color-warn: #f5b74a;
+  --color-bad: #ff4d4d;
+  --color-info: #7aa7ff;
+  --color-attention: #f5b74a;
+
+  /* Worst adjacent ΔE 17.0; 19.0 / 9.4 / 4.3:1 on #0d1110. */
+  --color-series-1: #ffffff;
+  --color-series-2: #b9b6ae;
+  --color-series-3: #767872;
+}
+
+/* High contrast light: white ground, near-black text, dark borders.
+   ⚠️ Ground and panel are both #ffffff, so the panel separates by its edge
+   alone: --color-edge is drawn here, where the light theme switches it off.
+   Restates every token the light block does (see the family note above). */
+html[data-theme="hc-light"] {
+  --color-bg: #ffffff;
+  --color-surface: #ffffff;
+  --color-surface-2: #f6f7f6;
+  --color-surface-3: #eceeed;
+  --color-border: #3d4342;
+  --color-border-strong: #131919;
+
+  --color-text: #030908;
+  --color-text-2: #131919;
+  --color-text-3: #3e4544;
+
+  --color-accent: #1e7d10;
+  --color-accent-border: rgba(30, 125, 16, 0.35);
+  --color-accent-tint: rgba(68, 214, 44, 0.10);
+  --color-accent-mark: #44d62c;
+  --color-accent-ink: #131919;
+  --color-accent-hover: #7ce86a;
+
+  --color-good: #2f6b3a;
+  --color-warn: #9a5b00;
+  --color-warn-soft: rgba(91, 97, 96, 0.14);
+  --color-bad: #c41e3a;
+  --color-bad-tint: rgba(196, 30, 58, 0.08);
+  --color-info: #2d4fd6;
+  --color-info-border: rgba(45, 79, 214, 0.35);
+
+  --color-attention: #9a5b00;
+  --color-attention-soft: rgba(154, 91, 0, 0.07);
+  --color-attention-hover: rgba(154, 91, 0, 0.13);
+  --color-attention-border: rgba(154, 91, 0, 0.2);
+
+  /* Darker than the light ramp, and all three steps clear 3:1 on white.
+     Worst adjacent ΔE 17.4; 20.1 / 9.8 / 4.5:1 on #ffffff. */
+  --color-series-1: #030908;
+  --color-series-2: #3e4544;
+  --color-series-3: #767872;
+
+  /* 4.5:1 on white: a non-text boundary that clears 3:1 with room. */
+  --color-edge: #767872;
+  --color-tile: var(--color-surface);
+  --color-ledger-head: transparent;
+  --color-ledger-head-pinned: var(--color-surface);
 }

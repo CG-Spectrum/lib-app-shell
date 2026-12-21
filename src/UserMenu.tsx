@@ -1,7 +1,14 @@
 /** @jsxRuntime automatic */
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { applyTheme, type Theme } from "./theme";
+import {
+  applyTheme,
+  readThemeCookie,
+  themeChoiceFromCookie,
+  THEME_CHOICES,
+  THEME_LABELS,
+  type ThemeChoice,
+} from "./theme";
 import { applyDensity, resolveDensity, type Density } from "./density";
 import {
   applyScale,
@@ -18,8 +25,6 @@ import {
   signOutUrl,
   densityToggleAriaLabel,
   densityToggleLabel,
-  themeToggleAriaLabel,
-  themeToggleLabel,
   type ProfileLink,
 } from "./usermenu-logic";
 
@@ -43,7 +48,8 @@ export type { ProfileLink };
  *     A link with `incomplete: true` gets a small attention-coloured dot
  *     beside its label, plus visually-hidden text so the dot has a text
  *     alternative for screen readers.
- *  3. Theme toggle, as a text item labelled with the ACTION it performs.
+ *  3. Theme picker (v3.36): "Match my device" plus the six themes, as a
+ *     radio group. Replaces the light/dark toggle, which could not say six.
  *  4. Display size — Smaller / Larger either side of the resolved percentage,
  *     the percentage itself being the way back to automatic.
  *  5. Sign out.
@@ -79,7 +85,10 @@ export function UserMenu({
   profileLinks?: ProfileLink[];
 }) {
   const [open, setOpen] = useState(false);
-  const [theme, setTheme] = useState<Theme | null>(null);
+  // The reader's CHOICE, not the stamped theme: "system" and "dark" can stamp
+  // the same data-theme and still be different answers to "what did I pick".
+  // Read from the cookie for that reason. null until mount.
+  const [theme, setTheme] = useState<ThemeChoice | null>(null);
   // Density (v3.26), null until mount like theme: CHROME_INIT_SCRIPT settles
   // it pre-paint from the estate cookie.
   const [density, setDensity] = useState<Density | null>(null);
@@ -111,7 +120,7 @@ export function UserMenu({
   // cookie/OS by THEME_INIT_SCRIPT), so the toggle's label renders only
   // after mount, same pattern as the standalone ThemeToggle.
   useEffect(() => {
-    setTheme(document.documentElement.dataset.theme === "light" ? "light" : "dark");
+    setTheme(themeChoiceFromCookie(readThemeCookie(document.cookie)));
     setDensity(resolveDensity(document.documentElement.dataset.density));
     setScale(resolveScale(document.documentElement.dataset.scale));
     setWidth(window.innerWidth);
@@ -154,12 +163,12 @@ export function UserMenu({
     window.location.href = signOutUrl(authHostUrl, window.location.href);
   }
 
-  function toggleTheme() {
-    if (!theme) return;
-    const next: Theme = theme === "dark" ? "light" : "dark";
+  // ⚖️ The menu stays OPEN on a theme pick (v3.36), where the old two-way
+  // toggle closed it. Seven options are compared by trying them, the same
+  // argument the scale stepper makes below.
+  function pickTheme(next: ThemeChoice) {
     applyTheme(next);
     setTheme(next);
-    setOpen(false);
   }
 
   // Compact view (v3.26): one press, estate-wide, like the theme. The cookie
@@ -172,10 +181,9 @@ export function UserMenu({
     setOpen(false);
   }
 
-  // ⛔ The menu deliberately stays OPEN on a scale step, where the theme
-  // toggle closes it. Theme is one press and the result is obvious with the
-  // menu shut; size is judged by pressing again, and a control that dismisses
-  // itself after every press cannot be used to find the right rung.
+  // ⛔ The menu deliberately stays OPEN on a scale step: size is judged by
+  // pressing again, and a control that dismisses itself after every press
+  // cannot be used to find the right rung. The theme picker follows suit.
   function step(direction: -1 | 1) {
     if (scale === null) return;
     const next = stepScale(scale, width, direction);
@@ -325,22 +333,51 @@ export function UserMenu({
             </a>
           ))}
 
-          <button
-            type="button"
-            role="menuitem"
-            onClick={toggleTheme}
-            aria-label={themeToggleAriaLabel(theme)}
-            className={itemClass}
+          {/* Theme. A radio group: the current row carries a check glyph and
+              aria-checked, so the state is never colour alone. Rows render
+              before mount with nothing checked; the box is the same either
+              way, so there is no shift when the cookie is read. */}
+          <div
+            role="group"
+            aria-labelledby="cgsi-theme-label"
+            className="border-t border-border py-1"
           >
-            {themeToggleLabel(theme)}
-          </button>
+            <div
+              id="cgsi-theme-label"
+              className="px-3 pt-1 pb-1 font-mono text-[10px] uppercase tracking-[0.14em] text-text-3"
+            >
+              Theme
+            </div>
+            {THEME_CHOICES.map((choice) => {
+              const checked = theme === choice;
+              return (
+                <button
+                  key={choice}
+                  type="button"
+                  role="menuitemradio"
+                  aria-checked={checked}
+                  onClick={() => pickTheme(choice)}
+                  className={`flex w-full items-center gap-2 px-3 py-1.5 text-left text-sm transition-colors hover:bg-surface-2 hover:text-accent ${checked ? "text-text" : "text-text-2"}`}
+                >
+                  <span aria-hidden className="inline-flex h-[12px] w-[12px] shrink-0 items-center justify-center text-accent">
+                    {checked && (
+                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="square" aria-hidden>
+                        <path d="M4 12l5 5L20 6" />
+                      </svg>
+                    )}
+                  </span>
+                  {THEME_LABELS[choice]}
+                </button>
+              );
+            })}
+          </div>
 
           <button
             type="button"
             role="menuitem"
             onClick={toggleDensity}
             aria-label={densityToggleAriaLabel(density)}
-            className={itemClass}
+            className={`${itemClass} border-t border-border`}
           >
             {densityToggleLabel(density)}
           </button>

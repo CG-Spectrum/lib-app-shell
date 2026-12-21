@@ -181,7 +181,9 @@ describe("the two light blocks", () => {
 describe("the 2027 palette", () => {
   const lightAt = brandCss.search(/^html\[data-theme="light"\]\s*\{/m);
   const dark = brandCss.slice(brandCss.indexOf("@theme static"), lightAt);
-  const light = brandCss.slice(lightAt);
+  // Bounded at the portal themes (v3.36): hc-light restates the light values
+  // below them, and an unbounded slice would count it as a third light block.
+  const light = brandCss.slice(lightAt, brandCss.indexOf("── Portal themes (v3.36)"));
 
   test("the ground and the accent are the 2027 pair", () => {
     // v3.0.0 moved the ramp down a step: the page is near black and the panel

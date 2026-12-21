@@ -159,11 +159,17 @@ export function applyScale(scale: Scale): void {
 
    The resize listener only recomputes while the setting is auto; a pinned
    rung stays pinned when the window moves between monitors.
+
+   v3.36: six theme ids, kept in step with THEMES in theme.ts by
+   theme.test.ts (this string cannot import it). The cookie match is now
+   anchored at the value's end, so `cgsi-theme=darkish` is junk and falls
+   through to the OS rather than matching `dark`; before, it only had to
+   start right. Same anchor for density and scale, for the same reason.
    ──────────────────────────────────────────────────────────────────────── */
 export const CHROME_INIT_SCRIPT =
   "(function(){var d=document.documentElement;" +
-  "function c(n,p){var m=document.cookie.match(new RegExp('(?:^|;\\\\s*)'+n+'=('+p+')'));return m?m[1]:null}" +
-  "try{var t=c('cgsi-theme','light|dark')||" +
+  "function c(n,p){var m=document.cookie.match(new RegExp('(?:^|;\\\\s*)'+n+'=('+p+')(?:;|$)'));return m?m[1]:null}" +
+  "try{var t=c('cgsi-theme','hc-light|hc-dark|light|dark|dim|slate')||" +
   "(window.matchMedia&&matchMedia('(prefers-color-scheme: light)').matches?'light':'dark');" +
   "d.dataset.theme=t}catch(e){d.dataset.theme='dark'}" +
   "try{d.dataset.density=c('cgsi-density','comfortable|compact')||'comfortable'}" +

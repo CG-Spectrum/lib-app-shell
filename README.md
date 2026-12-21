@@ -65,6 +65,19 @@ is the whole surface — no app repo holds a brand value of its own.
 
 ## Changelog
 
+### 3.36.0 (minor)
+
+Portal themes: six per-person themes plus "Match my device", up from light and dark. Same `cgsi-theme` estate cookie, same pre-paint script, no consumer change needed to keep working. Tests in `src/theme.test.ts` and `src/theme-contrast.test.ts`.
+
+- Theme ids: `dark` (default), `light`, `dim`, `slate`, `hc-dark`, `hc-light`. Each is a token-override block in `brand.css` on `html[data-theme="<id>"]`, overriding existing tokens only. The two new hexes are slate's `--color-bad` `#ff8ca8` and `--color-info` `#93b8ff`.
+- `light` and `hc-light` are the light family. `isLightTheme()` replaces every `theme === "light"` check; `base.css` gives both `color-scheme: light`. `hc-light` restates every token the light block does, and a test holds it to that.
+- `UserMenu` swaps the light/dark item for a Theme radio group (`menuitemradio`, check glyph plus `aria-checked`). "Match my device" deletes the cookie (`clearThemeCookieString`) and stamps the OS preference. The menu stays open on a pick.
+- `ThemeToggle` now toggles family: any light-family theme goes to `dark`, any dark-family one to `light`.
+- `applyTheme` takes a `ThemeChoice` (`Theme | "system"`). New exports: `THEMES`, `THEME_CHOICES`, `THEME_LABELS`, `isTheme`, `isLightTheme`, `themeChoiceFromCookie`, `readThemeCookie`, `themeCookieString`, `clearThemeCookieString`, `ThemeChoice`.
+- `CHROME_INIT_SCRIPT` knows the six ids, and its cookie match is anchored at the value's end, so `cgsi-theme=darkish` (or `cgsi-scale=1.155`) is junk and falls through to the default rather than matching on its prefix.
+- Every theme clears 4.5:1 for text, text-2, text-3, accent and the four status hues on surface and surface-2. Series ramps hold ΔE2000 15 across normal and simulated protan, deutan and tritan vision on every ground.
+- Slate's bad `#ff8ca8` was chosen over `#ff9a92` for colour-blind readers: its worst status pair measures ΔE2000 9.8, against 2.0 for `#ff9a92` (good/bad under deuteranopia).
+
 ### 3.35.0 (minor)
 
 `Combobox`: a single-pick searchable list, for one value out of a long list in a write form. Asked for by Home's bursary scoring form (country or region, about 100 median-income rows). Not `PickList`, which stays the multi-pick for filter forms. Tests in `src/combobox-logic.test.ts` and `src/v335.test.tsx`. Nothing existing changes.

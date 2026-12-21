@@ -2,7 +2,7 @@ import type { Density } from "./density";
 // Pure logic behind UserMenu, extracted for direct unit testing (package
 // tests are logic-only, no DOM rendering; there is no jsdom here).
 
-import type { Theme } from "./theme";
+import { isLightTheme, type Theme } from "./theme";
 
 /**
  * A single profile-menu entry a consuming app hands the shell to render.
@@ -40,9 +40,12 @@ export function signOutUrl(authHostUrl: string, currentHref: string): string {
  * there's no layout shift once it resolves.
  */
 export function themeToggleLabel(theme: Theme | null): string {
-  if (theme === "dark") return "Light mode";
-  if (theme === "light") return "Dark mode";
-  return "";
+  if (theme === null) return "";
+  // v3.36: by FAMILY, not by id. hc-light is a light ground and dim, slate
+  // and hc-dark are dark ones; a one-press toggle crosses families and lands
+  // on that family's base theme. The picker in UserMenu is where the other
+  // four live.
+  return isLightTheme(theme) ? "Dark mode" : "Light mode";
 }
 
 /**
@@ -53,9 +56,13 @@ export function themeToggleLabel(theme: Theme | null): string {
  * accessible name spells out the action instead of just naming a mode.
  */
 export function themeToggleAriaLabel(theme: Theme | null): string {
-  if (theme === "dark") return "Switch to light mode";
-  if (theme === "light") return "Switch to dark mode";
-  return "";
+  if (theme === null) return "";
+  return isLightTheme(theme) ? "Switch to dark mode" : "Switch to light mode";
+}
+
+/** The theme a one-press toggle lands on: the other family's base theme. */
+export function toggledTheme(theme: Theme): Theme {
+  return isLightTheme(theme) ? "dark" : "light";
 }
 
 /**

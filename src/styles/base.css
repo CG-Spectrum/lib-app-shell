@@ -54,8 +54,13 @@ body {
   color-scheme: dark;
 }
 
+/* Light-family themes (v3.36): light and hc-light. Every dark-family theme
+   (dark, dim, slate, hc-dark) keeps the dark scheme from body above. A new
+   light-family theme must be added here and to isLightTheme() in theme.ts. */
 html[data-theme="light"],
-html[data-theme="light"] body {
+html[data-theme="light"] body,
+html[data-theme="hc-light"],
+html[data-theme="hc-light"] body {
   color-scheme: light;
 }
 
